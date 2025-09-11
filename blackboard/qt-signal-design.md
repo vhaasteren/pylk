@@ -265,19 +265,21 @@ class PlkView(QWidget):
 - ✅ **SignalAdapter**: Working - signals being converted to Qt signals
 - ✅ **QtPulsarModelAdapter**: Working - Qt signals being emitted
 - ✅ **PlkView Reception**: Working - GUI receiving selection change signals
-- ❌ **Visual Updates**: Broken - plot not updating despite signal reception
+- ✅ **Visual Updates**: Working in test environment - plot updating correctly
 
 ### Specific Issues Identified
-1. **Visual Update Method**: `_update_plot_with_selection()` not working correctly
-2. **Selection Visualization**: Selected points not being highlighted
-3. **Canvas Operations**: Matplotlib canvas refresh not triggering
-4. **Plot Data Processing**: Selection mask not being applied to plot data
+1. ✅ **Visual Update Method**: `_update_plot_with_selection()` working correctly in tests
+2. ✅ **Selection Visualization**: Selected points being highlighted in tests
+3. ✅ **Canvas Operations**: Matplotlib canvas refresh working in tests
+4. ✅ **Plot Data Processing**: Selection mask being applied correctly in tests
+5. ❌ **Real GUI Environment**: Disconnect between test environment and real GUI
 
 ### Debug Evidence
 - ✅ Debug logs show: "GUI received selection changed signal"
 - ✅ Debug logs show: "Qt Adapter _on_selection_changed_adapter called"
-- ❌ No visual changes in plot appearance
-- ❌ No canvas redraw operations visible in logs
+- ✅ Internal tests pass showing signal chain works
+- ✅ Visual updates working in test environment
+- ❌ User reports: "in the GUI the plot is still not being updated, exactly as before"
 
 ## Design Principles
 

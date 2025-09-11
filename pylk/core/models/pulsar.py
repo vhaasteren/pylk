@@ -414,10 +414,24 @@ class PulsarModel(ModelInterface):
             self._selected_mask = None
 
             # Recompute residuals
-            self.compute_prefit_residuals()
+            print(f"DEBUG: Deleting {len(selected_indices)} TOAs, recomputing residuals...")
+            residuals_payload = self.compute_prefit_residuals()
+            print(
+                f"DEBUG: Residuals recomputed - MJD: {len(residuals_payload.get('mjd', []))}, Res: {len(residuals_payload.get('res', []))}"
+            )
+
+            # Verify data consistency
+            mjd_len = len(residuals_payload.get("mjd", []))
+            res_len = len(residuals_payload.get("res", []))
+            if mjd_len != res_len:
+                print(
+                    f"DEBUG: ERROR - Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}"
+                )
+                # This should not happen - investigate the issue
 
             # Emit signals
             if self._signal_handler:
+                print("DEBUG: Emitting toasChanged and selectionChanged signals after deletion")
                 self._signal_handler.emit("toasChanged")
                 self._signal_handler.emit("selectionChanged", np.array([], dtype=bool))
 

@@ -28,9 +28,10 @@ Debug and fix the signal chain connectivity issue where GUI components are not r
 **CRITICAL**: AI must follow this exact sequence:
 
 1. **Check git status**: `git status --porcelain`
-2. **Verify branch**: Ensure working on `feat/toa-selection-interaction/phase-1-1` branch
+2. **Verify branch**: Ensure working on `feat/comprehensive-qt-signal-testing` branch (current branch with most commits)
 3. **Clean working directory**: No uncommitted changes allowed
 4. **Implement on feature branch**: Never work on main branch
+5. **Merge back**: After completion, merge back into `feat/toa-selection-interaction/phase-1-1`
 
 ## Milestone Pause Protocol
 
