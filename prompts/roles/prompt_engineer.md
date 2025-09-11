@@ -224,6 +224,11 @@ make rag-dump QUERY="PINT TOA loading" OUT=.cursor/rag_context.md
 - **Solution**: ONLY create prompt files, never implement code
 - **Example**: When asked to "put on prompt-engineering hat", create prompts only
 
+### 6. **CRITICAL: Feature Implementer Code Output**
+- **Problem**: Feature Implementer outputs code in chat instead of using tools
+- **Solution**: Feature Implementer MUST use tools (write, search_replace, MultiEdit) to modify files
+- **Example**: Never show code blocks in chat - always use write tool to create files
+
 ## Integration with Other Roles
 
 ### Feature Implementer

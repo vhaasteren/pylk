@@ -149,3 +149,19 @@ The feature is now fully functional and ready for production use.
 **Lesson Learned**: When the user specifies a role (e.g., "prompt-engineering hat"), the AI must strictly follow that role's process, not jump to implementation. The prompt engineering role requires creating prompts, not implementing features. Additionally, when the user requests edits to be made, the AI should execute the edits directly rather than showing them as quotes.
 
 **Pattern Extracted**: Role-based workflow requires strict adherence to role boundaries. Each role has specific outputs and should not perform tasks outside its scope. Direct execution of edit requests is expected rather than showing proposed changes.
+
+### 6. **Feature Implementer Code Output Issue** (Critical Process Error)
+
+**Problem**: When acting as Feature Implementer, the AI outputted code blocks in chat instead of using available tools to modify files directly.
+
+**Root Cause**: Misunderstanding of the Feature Implementer role requirements. The AI treated "direct file modifications" as showing code in chat rather than using tools to actually modify files.
+
+**Solution**: 
+- Update `prompts/roles/feature_implementer.md` to explicitly state that tools must be used
+- Add "CRITICAL: File Modification Process" section with clear instructions
+- Clarify that Feature Implementer has agent permissions and should use them
+- Add this issue to common mistakes in `prompts/roles/prompt_engineer.md`
+
+**Lesson Learned**: Feature Implementer role requires using available tools (write, search_replace, MultiEdit) to modify files directly. Code blocks in chat are not implementation - they are just showing proposed changes. The Feature Implementer must actually create and modify files using tools.
+
+**Pattern Extracted**: Feature Implementer role must use tools to modify files, never output code in chat. The role has agent permissions and should use them to implement features directly.
