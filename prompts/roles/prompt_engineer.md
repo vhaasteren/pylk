@@ -122,7 +122,7 @@ git checkout -b feat/<name>/<slug>
 - Include tests for all new functionality
 - Use Qt signals/slots for communication
 - Maximum 300 LOC per milestone
-- End each milestone with PAUSE line
+- End each milestone with PAUSE line (AI must actually stop and wait)
 
 ## Milestone Structure
 - **Prompt Engineer decides milestone count** based on feature complexity

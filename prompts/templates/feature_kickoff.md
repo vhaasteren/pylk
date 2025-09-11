@@ -19,7 +19,13 @@
 - **Maximum 300 LOC per milestone** (hard constraint)
 - **End each milestone with PAUSE line**
 - **Run `make fast` after each milestone**
+- **AI MUST ACTUALLY STOP AND WAIT** for human approval between milestones
 - **Typical range**: 2-6 milestones (simple to complex features)
+
+**For architectural changes:**
+- App may be in unusable state between milestones (acceptable with prior approval)
+- Tests may fail temporarily during refactoring (acceptable with prior approval)
+- Human should verify each milestone before proceeding
 
 ## Success Criteria
 - Code follows MVC pattern (no PINT in widgets)

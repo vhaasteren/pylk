@@ -79,3 +79,17 @@ git checkout -b feat/<name>/<slug>
 ```
 PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 ```
+
+**CRITICAL: AI MUST ACTUALLY STOP AND WAIT**
+- **AI runs `make fast`** automatically to verify changes
+- **AI then STOPS and WAITS** for human response
+- **AI does NOT continue** to the next milestone automatically
+- **Human runs the actual app** to test functionality
+- **Human may run additional tests** as needed
+- **Human decides** whether to continue or request amendments
+- **Only after human approval** does AI continue to next milestone
+
+**For architectural changes:**
+- App may be in unusable state between milestones (acceptable with prior approval)
+- Tests may fail temporarily during refactoring (acceptable with prior approval)
+- Human should verify each milestone before proceeding
