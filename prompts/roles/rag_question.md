@@ -16,6 +16,8 @@ outputs: [Short answer, Citations, Direct file modifications if needed]
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
 
+> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for quality standards**
+
 ## Question
 {question}
 

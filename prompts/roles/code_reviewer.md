@@ -16,6 +16,8 @@ outputs: [BLOCKING issues, Non-blocking suggestions, Test coverage gaps]
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
 
+> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for detailed Definition of Done criteria**
+
 ## Review Target
 Review these changes for Pylk:
 

@@ -1,6 +1,6 @@
 # Development Workflow (Pylk)
 
-This document provides the **human developer's workflow** for AI-assisted development in Pylk. You don't implement code directly—you craft prompts that guide the AI assistant to implement features correctly.
+This document provides the **human developer's workflow** for AI-assisted development in Pylk. The human doesn't implement code directly—the human crafts prompts that guide the AI assistant to implement features correctly.
 
 ## Table of Contents
 - [Quick Reference](#quick-reference)
@@ -11,6 +11,8 @@ This document provides the **human developer's workflow** for AI-assisted develo
 - [Refactoring Process](#refactoring-process)
 - [Verification and Quality Gates](#verification-and-quality-gates)
 - [Troubleshooting](#troubleshooting)
+
+> **📋 Also see [`CONTRIBUTING.md`](CONTRIBUTING.md) for basic development setup and branching guidelines**
 
 ## Quick Reference
 
@@ -40,28 +42,38 @@ make show-rules
 ### AI/LLM Workflow
 > **🤖 For AI-assisted development, see [`prompts/`](prompts/) directory**  
 > **📋 Role-based prompts in [`prompts/roles/`](prompts/roles/)**  
-> **📝 Reusable templates in [`prompts/templates/`](prompts/templates/)**
+> **📝 Reusable templates in [`prompts/templates/`](prompts/templates/)**  
+> **📖 Shared rules and acceptance criteria in [`prompts/shared/`](prompts/shared/)**
 
 ---
 
 ## The AI-Assisted Development Loop
 
 ### Core Workflow
-1. **Plan** → Define what you're building
-2. **Research** → Use RAG if PINT integration needed  
-3. **Prompt** → Craft the perfect prompt for the AI
-4. **Iterate** → AI implements, you verify with `make fast` and interactive runs
-5. **Review** → Use AI reviewer role for quality check
-6. **Commit** → Use AI commit writer for conventional commits
+1. **Plan** → The human defines what to build
+2. **Research** → The human uses RAG if PINT integration needed  
+3. **Prompt** → The human crafts the perfect prompt for the AI using `prompt_engineer.md`
+4. **Review Prompt** → The human reviews the generated prompt
+5. **Execute** → The human makes the AI execute the prompt using `feature_implementer.md`
+6. **Iterate** → The AI implements milestones, the human verifies with `make fast` and interactive runs
+7. **Review** → The human asks the AI to review the code for quality
+8. **Fix Issues** → The human asks the AI to fix any issues found
+9. **Postmortem** → The human asks the AI to analyze the implementation
+10. **Commit** → The human asks the AI to write commit messages
+11. **Analyze** → The human analyzes the workflow and updates it as needed
 
 ### Key Principle
-**You are the architect and quality gate. The AI is your implementation partner.**
+**The human is the architect and quality gate. The AI is the implementation partner.**
+
+### When to Use Role Files vs. Direct Requests
+- **Use role files** (like `prompt_engineer.md`, `feature_implementer.md`) when you need the AI to follow a specific structured process
+- **Ask directly** for simple tasks like code review, bug fixes, or commit messages - the AI will automatically use the appropriate role behavior
 
 ---
 
 ## Prompt Engineering Workflow
 
-### 1. Choose Your Role
+### 1. Choose the AI Role
 Select the appropriate AI role from `prompts/roles/`:
 - **`prompt_engineer.md`** - For crafting effective prompts (meta-role)
 - **`feature_implementer.md`** - For new features
@@ -76,7 +88,7 @@ Start with templates from `prompts/templates/`:
 - **`bug_fix.md`** - For bug fixes
 - **`refactoring.md`** - For code refactoring
 
-### 3. Craft Your Prompt
+### 3. Craft the Prompt
 
 #### Option A: Use Prompt Engineer Role (Recommended)
 ```markdown
@@ -117,7 +129,7 @@ Add pre-fit residuals plotting functionality
 - Follow MVC pattern (no PINT in widgets)
 - Include tests for all new functionality
 - Use Qt signals/slots for communication
-- Maximum 300 LOC per milestone
+- Maximum 300 LOC per milestone (see `prompts/shared/rules.md` for details)
 ```
 
 ### 4. Iterate and Refine
@@ -154,12 +166,12 @@ git checkout -b feat/yourname/residuals-calculation
 
 ### Phase 2: Prompt Engineering
 
-#### 2.1 Choose Your Approach
+#### 2.1 Choose the Approach
 - **Simple features** → Use `prompts/roles/feature_implementer.md` directly
 - **Complex features** → Use `prompts/templates/feature_kickoff.md` + role
 - **PINT integration** → Include RAG context from step 1.2
 
-#### 2.2 Craft Your Prompt
+#### 2.2 Craft the Prompt
 ```markdown
 # Example: Using feature_implementer.md
 
@@ -183,7 +195,7 @@ Add pre-fit residuals plotting functionality that:
 - No PINT calls in widgets
 - Include tests for all functionality
 - Use Qt signals/slots
-- Maximum 300 LOC per milestone
+- Maximum 300 LOC per milestone (see `prompts/shared/rules.md` for details)
 ```
 
 #### 2.3 Send to AI
@@ -397,10 +409,10 @@ make full
 ## Key Principles
 
 ### For Human Developers
-- **You are the architect** - Define what to build
-- **You are the quality gate** - Verify and approve changes
-- **You are the prompt engineer** - Craft effective prompts
-- **You are the integrator** - Ensure everything works together
+- **The human is the architect** - Define what to build
+- **The human is the quality gate** - Verify and approve changes
+- **The human is the prompt engineer** - Craft effective prompts
+- **The human is the integrator** - Ensure everything works together
 
 ### For AI Assistant
 - **Follow the rules** - Always reference `prompts/shared/rules.md`

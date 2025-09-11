@@ -33,6 +33,8 @@ outputs: [Effective prompt, Context analysis, Success criteria]
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
 
+> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for Definition of Done criteria**
+
 ## Input Requirements
 - **Feature description** or bug report
 - **Complexity assessment** (simple vs. complex)
@@ -48,7 +50,7 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **What context needed?** (RAG, existing code, constraints)
 
 ### 2. Gather Context
-- **RAG context** for PINT integration: `make rag-dump QUERY="your question"`
+- **RAG context** for PINT integration: `make rag-dump QUERY="the human's question"`
 - **Existing code** for refactoring
 - **Constraints** from shared rules
 - **Examples** of similar implementations
@@ -57,7 +59,7 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **CRITICAL**: AI will propose feature branch creation for human approval
 
 ### 3. Craft the Prompt
-- **Start with role** (e.g., "You are the Feature Implementer")
+- **Start with role** (e.g., "The AI is the Feature Implementer")
 - **Include goal** (clear, specific description)
 - **Add context** (RAG, constraints, examples)
 - **Define structure** (milestones, deliverables)
@@ -137,7 +139,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 3. {step 3}
 
 ## Root Cause Analysis
-{your analysis of why it's happening}
+{the human's analysis of why it's happening}
 
 ## Solution Approach
 - Files to modify: {specific files}
@@ -156,7 +158,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 # Using prompts/templates/refactoring.md
 
 ## Refactoring Goal
-{what you want to achieve}
+{what the human wants to achieve}
 
 ## Current Issues
 - {issue 1}

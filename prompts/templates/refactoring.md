@@ -1,5 +1,8 @@
 # Refactoring Template
 
+> **For Human Use**: Use this template when prompting the AI for refactoring.  
+> **AI Role**: The AI will act as `feature_implementer.md` to implement the refactoring.
+
 ## Refactoring Goal
 {goal}
 

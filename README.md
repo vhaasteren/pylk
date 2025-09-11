@@ -168,6 +168,24 @@ If Python packages are not found:
    python -c "import pint; print('PINT OK')"
    ```
 
+## AI-Assisted Development
+
+This project uses AI-assisted development workflows for efficient feature implementation:
+
+- **Human Workflow**: See [`development-workflow.md`](development-workflow.md) for the complete workflow
+- **AI Roles**: See [`prompts/roles/`](prompts/roles/) for AI role definitions  
+- **Templates**: See [`prompts/templates/`](prompts/templates/) for reusable prompt templates
+- **Rules**: See [`prompts/shared/rules.md`](prompts/shared/rules.md) for shared behavioral rules
+
+### Quick Start with AI
+1. The human crafts a prompt using `prompt_engineer.md`
+2. The human makes the AI execute using `feature_implementer.md`  
+3. The AI implements milestones with PAUSE checkpoints
+4. The human verifies each milestone with `make fast`
+5. The human uses AI roles for review, fixes, and commits
+
+> **📋 For complete workflow details, see [`development-workflow.md`](development-workflow.md)**
+
 ## Development
 
 ### Project Structure

@@ -37,7 +37,7 @@
 ## Quality Metrics
 
 ### Milestone Metrics
-- **Size**: 200-300 LOC per milestone (target)
+- **Size**: Maximum 300 LOC per milestone (hard constraint)
 - **Duration**: <30 minutes per milestone (target)
 - **Amendment rate**: <20% of milestones need fixes (target)
 - **Time to green**: <5 minutes from PAUSE to `make fast` success (target)
@@ -56,7 +56,7 @@
 
 ## Success Patterns
 
-### What We've Learned Works
+### What the Human-AI Team Has Learned Works
 - **Rich initial context** with detailed requirements and constraints
 - **Test-first approach** with integration tests for UI components
 - **Idempotent set_model()** methods that render current state immediately
@@ -64,7 +64,7 @@
 - **Signal/slot patterns** with early emission and late subscription
 - **Widget sizing policies** with minimum width enforcement
 
-### What We've Learned to Avoid
+### What the Human-AI Team Has Learned to Avoid
 - **Blocking dialogs in tests** - use dependency injection instead
 - **PINT imports in widgets** - use dependency injection instead
 - **Late signal emission** - emit signals immediately when data changes
@@ -90,9 +90,9 @@
 
 ### Weekly Review Questions
 - What patterns worked well this week?
-- What failure modes did we encounter?
-- How can we improve our process?
-- What new patterns should we codify?
+- What failure modes did the human-AI team encounter?
+- How can the human-AI team improve the process?
+- What new patterns should the human-AI team codify?
 
 ### Monthly Metrics Review
 - Track milestone size, duration, and amendment rate

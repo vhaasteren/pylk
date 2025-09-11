@@ -19,7 +19,7 @@
   - Example: `feat(kernel): add restart action for out-of-process IPython`
 
 ## Workflow (MVW)
-- Keep PRs small (< ~300 LOC changes).
+- Follow milestone guidelines: Maximum 300 LOC per milestone (see `prompts/shared/rules.md`)
 - Include tests for non-UI logic (controllers/models).
 - Pass `pre-commit` + `pytest` before pushing.
 - Update CHANGELOG.md for user-facing changes.
@@ -32,6 +32,22 @@ When conflicts happen, you can prompt your LLM:
 > {conflicted_files}
 > ```
 > Provide the **resolved files** with a brief explanation of each change.
+
+## AI-Assisted Development
+
+This project uses AI-assisted development workflows. For detailed information:
+
+- **Human Workflow**: See [`development-workflow.md`](development-workflow.md) for the complete human developer workflow
+- **AI Roles**: See [`prompts/roles/`](prompts/roles/) for AI role definitions
+- **Templates**: See [`prompts/templates/`](prompts/templates/) for reusable prompt templates
+- **Rules**: See [`prompts/shared/rules.md`](prompts/shared/rules.md) for shared behavioral rules
+
+### Quick AI Workflow
+1. The human crafts a prompt using `prompt_engineer.md`
+2. The human makes the AI execute using `feature_implementer.md`
+3. The AI implements milestones with PAUSE checkpoints
+4. The human verifies each milestone with `make fast`
+5. The human uses AI roles for review, fixes, and commits
 
 ## Key Terms
 

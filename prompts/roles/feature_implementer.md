@@ -37,6 +37,8 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 ## Git Workflow
 See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.
 
+> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for Definition of Done criteria**
+
 **Key points:**
 - **CRITICAL**: Check git status before ANY file modifications
 - **If git status is clean**: AI creates feature branch directly

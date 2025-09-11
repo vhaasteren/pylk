@@ -1,5 +1,8 @@
 # Bug Fix Template
 
+> **For Human Use**: Use this template when prompting the AI for bug fixes.  
+> **AI Role**: The AI will act as `feature_implementer.md` to implement the fix.
+
 ## Problem Description
 {problem}
 

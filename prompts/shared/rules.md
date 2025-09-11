@@ -1,5 +1,7 @@
 # Shared Rules - Single Source of Truth
 
+> **📋 For the complete human workflow, see [`development-workflow.md`](../../development-workflow.md)**
+
 ## Core Behavioral Rules
 
 ### PAUSE Line (Non-Negotiable)

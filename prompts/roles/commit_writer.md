@@ -15,6 +15,8 @@ outputs: [Conventional commit message]
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
 
+> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for quality criteria**
+
 ## Changes to Commit
 {changes}
 
