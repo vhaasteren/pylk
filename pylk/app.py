@@ -10,6 +10,8 @@ from qtpy.QtCore import QCoreApplication, Qt
 from qtpy.QtGui import QIcon
 from qtpy.QtWidgets import QApplication, QMessageBox
 
+from .core.user_interaction import handle_x11_fix_interaction
+from .core.x11_detection import check_x11_forwarding, diagnose_x11_issues
 from .main_window import MainWindow
 
 
@@ -66,10 +68,39 @@ def _configure_qt() -> None:
         pass
 
 
+def _ensure_gui_environment() -> bool:
+    """Ensure GUI environment is properly configured.
+
+    Returns:
+        True if GUI can proceed, False if should exit
+    """
+    # Check if X11 forwarding is working
+    if not check_x11_forwarding():
+        print("🔧 Detecting X11 forwarding issues...")
+
+        # Show diagnosis information
+        diagnosis = diagnose_x11_issues()
+        if diagnosis["issues"]:
+            print(f"Issues found: {', '.join(diagnosis['issues'])}")
+            print(f"Recommendations: {', '.join(diagnosis['recommendations'])}")
+
+        # Try to handle the fix interactively
+        if not handle_x11_fix_interaction():
+            print("\n❌ X11 forwarding could not be fixed automatically.")
+            print("Please run 'xhost +localhost' on your host machine and restart the application.")
+            return False
+
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     _configure_qt()
     _install_excepthook()
+
+    # Check GUI environment before creating QApplication
+    if not _ensure_gui_environment():
+        return 1
 
     app = QApplication(argv)
     app.setApplicationName("Pylk")
