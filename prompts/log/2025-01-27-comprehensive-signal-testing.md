@@ -6,7 +6,7 @@
 Implement comprehensive testing infrastructure for Pylk's signal system using pytest-qt and Qt Test tools. This will enable systematic debugging of the current signal chain issues and provide robust testing for future signal system development.
 
 ## RAG Context
-No PINT integration needed - this is purely about testing Qt signal/slot mechanisms and GUI interaction simulation.
+No PINT integration needed - this is purely about testing Qt signal/slot mechanisms and GUI interaction simulation. Use the existing `--testpulsar` mock system for consistent, deterministic test data.
 
 ## Git Workflow
 See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.
@@ -40,8 +40,9 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - `tests/test_signal_chain.py` with TestSignalChain class
 - Tests for core model → signal adapter → Qt adapter → GUI signal flow
 - QSignalSpy-based tests for signal emission and reception
-- Tests with realistic data (63 TOAs like in current logs)
+- Tests with mock pulsar data using `--testpulsar` system
 - Mock-based tests for signal handler verification
+- Use `PulsarModel.load_mock_data()` for consistent test data
 
 **Success Criteria**:
 - All signal chain tests pass
@@ -58,6 +59,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - Drag selection tests using `qtbot.mousePress()`, `qtbot.mouseMove()`, `qtbot.mouseRelease()`
 - Right-click deletion tests
 - Focus and event handling tests
+- Use mock pulsar data for realistic interaction testing
 
 **Success Criteria**:
 - All user interaction tests pass
@@ -74,6 +76,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - Model state validation tests
 - Edge case testing (empty data, invalid inputs)
 - Performance testing for signal emission
+- Use mock pulsar data for consistent model state testing
 
 **Success Criteria**:
 - All model correctness tests pass
@@ -91,6 +94,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - Layout and visibility tests using `qtbot.waitExposed()`
 - Pixmap comparison tests (basic, not full regression)
 - UI state validation tests
+- Use mock pulsar data for consistent visual testing
 
 **Success Criteria**:
 - All visual regression tests pass
@@ -115,11 +119,13 @@ tests/
 
 #### 1. Signal Chain Testing
 ```python
-# Test signal emission and reception
+# Test signal emission and reception with mock data
+model = PulsarModel(signal_adapter)
+model.load_mock_data()  # Load consistent mock data
 spy = QSignalSpy(signal_adapter.selectionChanged)
-model._signal_handler.emit("selectionChanged", selected_mask)
+model._signal_handler.emit("selectionChanged", model.selected_mask)
 assert spy.count() == 1
-assert np.array_equal(spy[0][0], selected_mask)
+assert np.array_equal(spy[0][0], model.selected_mask)
 ```
 
 #### 2. User Interaction Simulation
@@ -135,7 +141,9 @@ mock_reset.assert_called_once()
 
 #### 3. Model Correctness Testing
 ```python
-# Test selection consistency
+# Test selection consistency with mock data
+model = PulsarModel()
+model.load_mock_data()  # Load mock data first
 model.toggle_selection(0)
 assert model.selected_mask[0] == True
 assert not np.any(model.selected_mask[1:])
@@ -143,7 +151,10 @@ assert not np.any(model.selected_mask[1:])
 
 #### 4. Visual Regression Testing
 ```python
-# Test plot rendering
+# Test plot rendering with mock data
+model = PulsarModel()
+model.load_mock_data()  # Load mock data
+view.set_model(model)  # Set model with mock data
 qtbot.waitExposed(view)
 pixmap = view.grab()
 assert not pixmap.isNull()
@@ -151,16 +162,26 @@ assert pixmap.width() > 0
 ```
 
 ### Mock Strategy
-- **Core Models**: Mock PINT objects and data for consistent testing
+- **Core Models**: Use `PulsarModel.load_mock_data()` for consistent, realistic data
 - **Signal Handlers**: Use `unittest.mock.patch` to verify method calls
-- **GUI Components**: Test with realistic but controlled data
+- **GUI Components**: Test with mock pulsar data for realistic behavior
 - **External Dependencies**: Mock file I/O and PINT operations
+- **Mock Pulsar Integration**: Leverage existing `--testpulsar` system for test data
+
+### Mock Pulsar Integration
+- **Use `PulsarModel.load_mock_data()`**: Provides consistent mock TOAs and residuals
+- **Mock TOAs**: `MockTOAs` class with `get_mjds()` and `get_errors()` methods
+- **Mock Residuals**: `MockResiduals` class with `time_resids.to()` method
+- **Consistent Data**: Same mock data across all tests for reproducibility
+- **Realistic Behavior**: Mock classes mimic PINT interfaces for realistic testing
 
 ### Test Data
-- **Realistic TOA Data**: Use 63 TOAs like in current logs
+- **Mock Pulsar Data**: Use `PulsarModel.load_mock_data()` for consistent, deterministic data
+- **Realistic TOA Data**: Mock system provides configurable number of TOAs (default ~50-100)
 - **Selection Masks**: Test various selection patterns (none, some, all)
-- **Residuals Data**: Use consistent test data for visual tests
-- **Edge Cases**: Empty data, single TOA, large datasets
+- **Residuals Data**: Use mock residuals data for consistent visual tests
+- **Edge Cases**: Empty data, single TOA, large datasets using mock system
+- **Consistent State**: Mock data ensures tests are deterministic and repeatable
 
 ## Success Criteria
 - All tests pass (`make full`)
