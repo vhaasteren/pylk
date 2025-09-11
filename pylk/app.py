@@ -1,6 +1,7 @@
 # pylk/app.py
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import traceback
@@ -12,7 +13,7 @@ from qtpy.QtWidgets import QApplication, QMessageBox
 
 from .core.user_interaction import handle_x11_fix_interaction
 from .core.x11_detection import check_x11_forwarding, diagnose_x11_issues
-from .main_window import MainWindow
+from .gui.factory import GuiFactory
 
 
 def _install_excepthook() -> None:
@@ -93,8 +94,27 @@ def _ensure_gui_environment() -> bool:
     return True
 
 
+def _parse_arguments(argv: list[str]) -> argparse.Namespace:
+    """Parse command line arguments."""
+    parser = argparse.ArgumentParser(description="Pylk - PINT GUI")
+    parser.add_argument(
+        "--gui",
+        choices=GuiFactory.get_supported_frameworks(),
+        default="qt",
+        help="GUI framework to use (default: qt)",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version="Pylk 0.1.0",  # This should be imported from __version__
+    )
+    return parser.parse_args(argv[1:])  # Skip script name
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    args = _parse_arguments(argv)
+
     _configure_qt()
     _install_excepthook()
 
@@ -109,9 +129,14 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationDisplayName("Pylk (PINT GUI)")
     app.setWindowIcon(QIcon())
 
-    win = MainWindow()
-    win.show()
-    return app.exec()
+    # Create main window using factory
+    try:
+        win = GuiFactory.create_main_window(args.gui)
+        win.show()
+        return app.exec()
+    except (ValueError, NotImplementedError) as e:
+        print(f"Error creating GUI: {e}")
+        return 1
 
 
 if __name__ == "__main__":
