@@ -165,3 +165,86 @@ The feature is now fully functional and ready for production use.
 **Lesson Learned**: Feature Implementer role requires using available tools (write, search_replace, MultiEdit) to modify files directly. Code blocks in chat are not implementation - they are just showing proposed changes. The Feature Implementer must actually create and modify files using tools.
 
 **Pattern Extracted**: Feature Implementer role must use tools to modify files, never output code in chat. The role has agent permissions and should use them to implement features directly.
+
+### 7. **Git Command Execution Issue** (Critical Process Error)
+
+**Problem**: Feature Implementer proposed git commands in chat instead of executing them for human approval.
+
+**Root Cause**: Misunderstanding of the git workflow. The AI interpreted "propose git commands for human approval" as showing commands in chat rather than executing them so the human can approve the execution.
+
+**Solution**: 
+- Feature Implementer should execute git commands using run_terminal_cmd tool
+- Human approves the execution when prompted by the system
+- This allows human to see exactly what will be committed before approval
+- Update amendments to document this correction
+
+**Lesson Learned**: When the workflow says "propose git commands for human approval", the AI should execute the commands using tools so the human can approve the execution, not just show the commands in chat.
+
+**Pattern Extracted**: Git commands should be executed using run_terminal_cmd tool for human approval, not proposed in chat. This allows the human to see the actual execution and approve it.
+
+### 8. **Feature Branch Requirement Violation** (Critical Process Error)
+
+**Problem**: Feature Implementer worked on main branch instead of creating/using a feature branch for the X11 forwarding detection feature.
+
+**Root Cause**: The role definitions and prompt templates did not clearly emphasize that the human MUST create a feature branch before implementation starts. The Feature Implementer assumed it could work on the existing branch (main) rather than requiring a separate feature branch.
+
+**Impact**: 
+- All commits were made directly to main branch
+- No proper feature branch workflow was followed
+- Risk of breaking main branch with incomplete features
+- No proper code review process through pull requests
+
+**Solution**: 
+- Updated `prompts/roles/feature_implementer.md` to emphasize "CRITICAL: Human MUST create feature branch before implementation starts"
+- Updated `prompts/roles/prompt_engineer.md` to include feature branch verification in context gathering
+- Added "NEVER work on main branch" requirement to both roles
+- Added new common mistake about working on main branch
+
+**Lesson Learned**: The git workflow must be explicitly clear that feature branches are mandatory, not optional. The Feature Implementer should never assume it can work on main branch - it must always work on a feature branch created by the human.
+
+**Pattern Extracted**: Feature branches are mandatory for all feature implementations. The human must create the feature branch before implementation starts, and the Feature Implementer must never work on main branch.
+
+### 9. **Dirty Git Tree Check Missing** (Critical Process Error)
+
+**Problem**: No check for uncommitted changes or untracked files before starting implementation.
+
+**Root Cause**: The workflow did not include a mandatory git status check before file modifications, leading to potential accidental commits of unrelated changes.
+
+**Impact**: 
+- Risk of committing unrelated changes with feature implementation
+- No clean separation between different work streams
+- Potential for breaking changes to be committed accidentally
+- No clear starting point for feature implementation
+
+**Solution**: 
+- Added mandatory `git status --porcelain` check as first step
+- Updated both `prompts/roles/feature_implementer.md` and `prompts/roles/prompt_engineer.md`
+- Added "Pre-Implementation Git Check" section with clear instructions
+- Added new common mistake about dirty git tree
+- If git status shows files, ABORT and ask human to clean up first
+
+**Lesson Learned**: The very first step before any file modifications must be checking git status. If there are uncommitted changes or untracked files, the implementation must be aborted until the human cleans up the git tree.
+
+**Pattern Extracted**: Always check `git status --porcelain` before making any file modifications. If output is not empty, abort and ask human to clean up git tree first.
+
+### 10. **Feature Branch Creation Workflow Refinement** (Process Improvement)
+
+**Problem**: Original workflow required human to create feature branch before implementation, but this was inefficient and could be automated.
+
+**Root Cause**: The workflow didn't leverage the AI's ability to propose git commands for human approval, including branch creation.
+
+**Impact**: 
+- Unnecessary manual step for human
+- Inconsistent branch naming
+- Potential for human to forget branch creation step
+
+**Solution**: 
+- Updated workflow to have AI propose feature branch creation when git status is clean
+- AI proposes `git checkout -b feat/<name>/<slug>` command for human approval
+- Human approves branch creation just like other git operations
+- Only after approval does AI proceed with implementation
+- Updated all role files and shared rules to reflect this workflow
+
+**Lesson Learned**: The AI can propose all git operations (including branch creation) for human approval, making the workflow more efficient while maintaining human control.
+
+**Pattern Extracted**: AI proposes feature branch creation command for human approval when git status is clean, just like other git operations. This streamlines the workflow while maintaining human oversight.

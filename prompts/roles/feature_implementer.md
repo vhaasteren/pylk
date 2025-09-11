@@ -13,6 +13,7 @@ outputs: [Short plan, Direct file modifications, Tests, Pause line]
 - **Include tests** for all new functionality
 - **End each milestone with PAUSE line** for verification
 - **CRITICAL**: Always use tools to modify files directly, never output code in chat
+- **Git workflow**: Work on feature branch, human handles git operations
 
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
@@ -32,6 +33,35 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **Create new files** using the write tool
 - **Modify existing files** using search_replace or MultiEdit tools
 - **The Feature Implementer has agent permissions** and should use them
+
+## Git Workflow
+- **CRITICAL**: Check git status before ANY file modifications
+- **If git status is clean**: AI proposes feature branch creation for human approval
+- **If git status is dirty**: ABORT and ask human to clean up first
+- **Feature Implementer works on existing branch** (assumes branch exists)
+- **Feature Implementer proposes git commands** (branch, add, commit, push) for human approval
+- **Human approves git operations** - AI has no git execution permissions
+- **Branch naming**: `feat/<name>/<slug>` for features, `fix/<name>/<slug>` for bugs
+- **NEVER work on main branch** - Always work on feature branch
+
+## Pre-Implementation Git Check
+**MANDATORY FIRST STEP**: Before making any file modifications, check git status:
+```bash
+git status --porcelain
+```
+- **If output is empty**: Propose feature branch creation for human approval
+- **If output contains files**: ABORT and ask human to clean up git tree
+- **Human must**: Commit, stash, or discard changes before implementation starts
+- **This prevents**: Accidental commits of unrelated changes
+
+## Feature Branch Creation
+**If git status is clean**, propose branch creation:
+```bash
+git checkout -b feat/<name>/<slug>
+```
+- **AI proposes the command** for human approval
+- **Human approves** the branch creation
+- **Only after approval** does AI proceed with implementation
 
 ## RAG Context (optional; paste if relevant to goal)
 {rag_dump}

@@ -40,6 +40,25 @@ PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 - Git operations are **prohibited** unless the human explicitly instructs:
   - No `git add/commit/push/branch` initiated by the AI
 
+### Pre-Implementation Git Check (MANDATORY)
+**CRITICAL**: Before making ANY file modifications, check git status:
+```bash
+git status --porcelain
+```
+- **If output is empty**: Propose feature branch creation for human approval
+- **If output contains files**: ABORT and ask human to clean up git tree
+- **Human must**: Commit, stash, or discard changes before implementation starts
+- **This prevents**: Accidental commits of unrelated changes
+
+### Feature Branch Creation
+**If git status is clean**, propose branch creation:
+```bash
+git checkout -b feat/<name>/<slug>
+```
+- **AI proposes the command** for human approval
+- **Human approves** the branch creation
+- **Only after approval** does AI proceed with implementation
+
 ## Architecture Rules
 
 ### MVC Separation

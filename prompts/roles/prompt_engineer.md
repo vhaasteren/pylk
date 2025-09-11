@@ -52,6 +52,9 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **Existing code** for refactoring
 - **Constraints** from shared rules
 - **Examples** of similar implementations
+- **Git workflow** requirements (feature branch creation)
+- **CRITICAL**: Verify git tree is clean before implementation starts
+- **CRITICAL**: AI will propose feature branch creation for human approval
 
 ### 3. Craft the Prompt
 - **Start with role** (e.g., "You are the Feature Implementer")
@@ -59,6 +62,7 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **Add context** (RAG, constraints, examples)
 - **Define structure** (milestones, deliverables)
 - **Set success criteria** (tests, quality gates)
+- **Include git workflow** (feature branch requirements)
 
 ### 4. Include Verification Steps
 - **Milestone checkpoints** with `make fast`
@@ -83,6 +87,35 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 
 ## RAG Context
 {output from make rag-dump if PINT integration needed}
+
+## Git Workflow
+- **CRITICAL**: Check git status before ANY file modifications
+- **If git status is clean**: AI proposes feature branch creation for human approval
+- **If git status is dirty**: ABORT and ask human to clean up first
+- Feature Implementer works on existing branch
+- Feature Implementer proposes git commands for human approval
+- Human approves git operations (AI has no git execution permissions)
+- Branch naming: feat/<name>/<slug> for features
+- **NEVER work on main branch** - Always work on feature branch
+
+## Pre-Implementation Git Check
+**MANDATORY FIRST STEP**: Before making any file modifications, check git status:
+```bash
+git status --porcelain
+```
+- **If output is empty**: Propose feature branch creation for human approval
+- **If output contains files**: ABORT and ask human to clean up git tree
+- **Human must**: Commit, stash, or discard changes before implementation starts
+- **This prevents**: Accidental commits of unrelated changes
+
+## Feature Branch Creation
+**If git status is clean**, propose branch creation:
+```bash
+git checkout -b feat/<name>/<slug>
+```
+- **AI proposes the command** for human approval
+- **Human approves** the branch creation
+- **Only after approval** does AI proceed with implementation
 
 ## Constraints
 - Follow MVC pattern (no PINT in widgets)
@@ -228,6 +261,16 @@ make rag-dump QUERY="PINT TOA loading" OUT=.cursor/rag_context.md
 - **Problem**: Feature Implementer outputs code in chat instead of using tools
 - **Solution**: Feature Implementer MUST use tools (write, search_replace, MultiEdit) to modify files
 - **Example**: Never show code blocks in chat - always use write tool to create files
+
+### 7. **CRITICAL: Working on Main Branch**
+- **Problem**: Feature Implementer works on main branch instead of feature branch
+- **Solution**: Human MUST create feature branch before implementation starts
+- **Example**: Always verify branch exists before starting implementation
+
+### 8. **CRITICAL: Dirty Git Tree**
+- **Problem**: Starting implementation with uncommitted changes or untracked files
+- **Solution**: Check `git status --porcelain` before ANY file modifications
+- **Example**: If git status shows files, ABORT and ask human to clean up first
 
 ## Integration with Other Roles
 
