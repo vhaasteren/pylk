@@ -48,6 +48,7 @@ class PulsarModel(QObject):
     modelChanged = Signal()
     toasChanged = Signal()
     residualsChanged = Signal(dict)  # payload: {mjd, res, err, rms_us, n}
+    selectionChanged = Signal(np.ndarray)  # payload: boolean array of selected TOAs
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -56,6 +57,7 @@ class PulsarModel(QObject):
         self._residuals: Any = None
         self._par_path: str | None = None
         self._tim_path: str | None = None
+        self._selected_mask: np.ndarray | None = None
 
     @property
     def model(self) -> Any:
@@ -87,6 +89,20 @@ class PulsarModel(QObject):
         """True if both PAR and TIM files are loaded."""
         return self._model is not None and self._toas is not None
 
+    @property
+    def selected_mask(self) -> np.ndarray:
+        """Boolean array of selected TOAs."""
+        if self._selected_mask is None and self.is_loaded:
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+        return self._selected_mask if self._selected_mask is not None else np.array([], dtype=bool)
+
+    @property
+    def selected_toas(self) -> Any:
+        """PINT TOAs object for selected TOAs."""
+        if not self.is_loaded or self._selected_mask is None:
+            return None
+        return self._toas[self._selected_mask] if np.any(self._selected_mask) else None
+
     def load(
         self, par_path: str, tim_path: str, fitter: str = "auto", ephem: str | None = None
     ) -> None:
@@ -116,6 +132,9 @@ class PulsarModel(QObject):
 
             logger.info(f"Successfully loaded model: {self._model.PSR.value}")
             logger.info(f"Loaded {len(self._toas)} TOAs")
+
+            # Initialize selection mask
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
 
             # Emit signals
             self.modelChanged.emit()
@@ -169,6 +188,118 @@ class PulsarModel(QObject):
         self._residuals = None
         self._par_path = None
         self._tim_path = None
+        self._selected_mask = None
+
+    def set_selection(self, mask: np.ndarray) -> None:
+        """Set the selection mask for TOAs.
+
+        Args:
+            mask: Boolean array indicating which TOAs are selected
+        """
+        if not self.is_loaded:
+            logger.warning("No TOAs loaded, cannot set selection")
+            return
+
+        if len(mask) != len(self._toas):
+            logger.error(
+                f"Selection mask length {len(mask)} does not match TOAs length {len(self._toas)}"
+            )
+            return
+
+        self._selected_mask = mask.astype(bool)
+        self.selectionChanged.emit(self._selected_mask)
+        logger.debug(f"Selection updated: {np.sum(self._selected_mask)} TOAs selected")
+
+    def toggle_selection(self, index: int) -> None:
+        """Toggle selection of a single TOA.
+
+        Args:
+            index: Index of the TOA to toggle
+        """
+        if not self.is_loaded:
+            logger.warning("No TOAs loaded, cannot toggle selection")
+            return
+
+        if index < 0 or index >= len(self._toas):
+            logger.error(f"TOA index {index} out of range [0, {len(self._toas)-1}]")
+            return
+
+        # Ensure selection mask is initialized
+        if self._selected_mask is None:
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+
+        self._selected_mask[index] = not self._selected_mask[index]
+        self.selectionChanged.emit(self._selected_mask)
+        logger.debug(f"TOA {index} {'selected' if self._selected_mask[index] else 'deselected'}")
+
+    def clear_selection(self) -> None:
+        """Clear all TOA selections."""
+        if self._selected_mask is not None:
+            self._selected_mask.fill(False)
+            self.selectionChanged.emit(self._selected_mask)
+            logger.debug("All TOA selections cleared")
+
+    def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
+        """Select TOAs within a rectangular area.
+
+        Args:
+            x_min, x_max: X-axis bounds (MJD)
+            y_min, y_max: Y-axis bounds (residuals in microseconds)
+        """
+        if not self.is_loaded:
+            logger.warning("No TOAs loaded, cannot select area")
+            return
+
+        # Ensure selection mask is initialized
+        if self._selected_mask is None:
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+
+        # Get current plot data
+        mjd = self._toas.get_mjds().value
+        res_us = self._residuals.time_resids.to("us").value
+
+        # Find TOAs within the area
+        in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)
+
+        # Add to existing selection
+        self._selected_mask |= in_area
+        self.selectionChanged.emit(self._selected_mask)
+        logger.debug(f"Area selection: {np.sum(in_area)} TOAs added to selection")
+
+    def delete_selected_toas(self) -> None:
+        """Delete all selected TOAs from the dataset."""
+        if not self.is_loaded or self._selected_mask is None:
+            logger.warning("No TOAs loaded or no selection, cannot delete")
+            return
+
+        if not np.any(self._selected_mask):
+            logger.info("No TOAs selected for deletion")
+            return
+
+        try:
+            # Get indices of selected TOAs
+            selected_indices = np.where(self._selected_mask)[0]
+
+            # Create mask for remaining TOAs
+            remaining_mask = ~self._selected_mask
+
+            # Update TOAs to only include remaining ones
+            self._toas = self._toas[remaining_mask]
+
+            # Clear selection
+            self._selected_mask = None
+
+            # Recompute residuals
+            self.compute_prefit_residuals()
+
+            # Emit signals
+            self.toasChanged.emit()
+            self.selectionChanged.emit(np.array([], dtype=bool))
+
+            logger.info(f"Deleted {len(selected_indices)} TOAs")
+
+        except Exception as e:
+            logger.error(f"Failed to delete selected TOAs: {e}", exc_info=True)
 
     def hash_model_params(self) -> str:
         """Compute hash of model parameters."""

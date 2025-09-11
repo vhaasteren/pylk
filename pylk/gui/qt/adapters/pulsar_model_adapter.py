@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 from qtpy.QtCore import QObject, Signal
 
 from pylk.core.models.pulsar import PulsarModel
@@ -17,6 +18,7 @@ class QtPulsarModelAdapter(QObject):
     modelChanged = Signal()
     toasChanged = Signal()
     residualsChanged = Signal(dict)  # payload: {mjd, res, err, rms_us, n}
+    selectionChanged = Signal(object)  # payload: boolean array of selected TOAs
 
     def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the Qt PulsarModel adapter."""
@@ -86,8 +88,70 @@ class QtPulsarModelAdapter(QObject):
         """Compute hash of residuals."""
         return self._core_model.hash_residuals()
 
+    # Selection methods
+    @property
+    def selected_mask(self):
+        """Boolean array of selected TOAs."""
+        return self._core_model.selected_mask
+
+    @property
+    def selected_toas(self):
+        """PINT TOAs object for selected TOAs."""
+        return self._core_model.selected_toas
+
+    def set_selection(self, mask) -> None:
+        """Set the selection mask for TOAs."""
+        self._core_model.set_selection(mask)
+
+    def toggle_selection(self, index: int) -> None:
+        """Toggle selection of a single TOA."""
+        self._core_model.toggle_selection(index)
+
+    def clear_selection(self) -> None:
+        """Clear all TOA selections."""
+        self._core_model.clear_selection()
+
+    def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
+        """Select TOAs within a rectangular area."""
+        self._core_model.select_area(x_min, x_max, y_min, y_max)
+
+    def delete_selected_toas(self) -> None:
+        """Delete all selected TOAs from the dataset."""
+        self._core_model.delete_selected_toas()
+
     def _connect_signals(self) -> None:
         """Connect core model signals to Qt signals."""
+        print("DEBUG: _connect_signals called")
         self._signal_adapter.connect("modelChanged", self.modelChanged.emit)
         self._signal_adapter.connect("toasChanged", self.toasChanged.emit)
         self._signal_adapter.connect("residualsChanged", self.residualsChanged.emit)
+        print("DEBUG: Connecting selectionChanged signal through SignalAdapter")
+        # Connect through SignalAdapter - this should now work with the fixed emit method
+        self._signal_adapter.connect("selectionChanged", self._on_selection_changed_adapter)
+        print("DEBUG: SignalAdapter connection established")
+        print("DEBUG: _connect_signals completed")
+
+    def _on_selection_changed_adapter(self, selected_mask) -> None:
+        """Adapter method to handle selection changes and emit Qt signal."""
+        print("DEBUG: Qt Adapter _on_selection_changed_adapter called")
+        if isinstance(selected_mask, np.ndarray):
+            print(
+                f"DEBUG: Qt Adapter received selectionChanged signal with {np.sum(selected_mask)} selected TOAs"
+            )
+        else:
+            print(
+                f"DEBUG: Qt Adapter received selectionChanged signal with non-array data: {type(selected_mask)}"
+            )
+        print(f"DEBUG: Qt Adapter signal type: {type(self.selectionChanged)}")
+        print(
+            f"DEBUG: Qt Adapter signal receivers: {len(self.selectionChanged.receivers()) if hasattr(self.selectionChanged, 'receivers') else 'unknown'}"
+        )
+        print("DEBUG: Qt Adapter emitting Qt selectionChanged signal")
+        self.selectionChanged.emit(selected_mask)
+        print("DEBUG: Qt Adapter Qt signal emitted")
+        print("DEBUG: Qt Adapter - checking if GUI is connected to this signal")
+        # Check if the GUI widget is connected to this signal
+        if hasattr(self, "_gui_widget") and self._gui_widget:
+            print("DEBUG: Qt Adapter - GUI widget exists, checking connection")
+        else:
+            print("DEBUG: Qt Adapter - No GUI widget reference available")
