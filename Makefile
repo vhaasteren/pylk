@@ -1,4 +1,4 @@
-.PHONY: rag-dump ai-plan lint test fast full pick-snapshot pylk-snapshot tests-snapshot full-snapshot api-snapshot status-snapshot meta-snapshot
+.PHONY: rag-dump ai-plan lint test fast full pick-snapshot pylk-snapshot tests-snapshot full-snapshot api-snapshot status-snapshot meta-snapshot core-snapshot gui-snapshot workflow-snapshot
 
 # Default values for RAG targets
 PROFILE ?= pint
@@ -22,8 +22,8 @@ lint:
 	black --check pylk
 
 lint-no-pint-in-widgets:
-	@if grep -R -nE "^\s*(from|import)\s+pint\b" pylk/widgets 2>/dev/null; then \
-		echo "ERROR: PINT import found in pylk/widgets"; exit 1; \
+	@if grep -R -nE "^\s*(from|import)\s+pint\b" pylk/widgets pylk/gui/qt/widgets 2>/dev/null; then \
+		echo "ERROR: PINT import found in widget directories"; exit 1; \
 	fi
 
 test:
@@ -97,6 +97,10 @@ status-snapshot:
 	@echo "- Dock widget synchronization" >> status-snapshot.txt
 	@echo "- Real-time status bar updates" >> status-snapshot.txt
 	@echo "- Proper widget sizing (80% minimum width)" >> status-snapshot.txt
+	@echo "- Multi-GUI Architecture with core/gui separation" >> status-snapshot.txt
+	@echo "- Command-line GUI selection (--gui option)" >> status-snapshot.txt
+	@echo "- Application factory pattern for GUI frameworks" >> status-snapshot.txt
+	@echo "- X11 Forwarding Detection and auto-fix" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
 	@echo "===== KNOWN ISSUES =====" >> status-snapshot.txt
 	@echo "- None currently" >> status-snapshot.txt
@@ -105,10 +109,16 @@ status-snapshot:
 	@echo "- [Add your next features here]" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
 	@echo "===== ARCHITECTURE =====" >> status-snapshot.txt
-	@echo "MVC Pattern:" >> status-snapshot.txt
-	@echo "- Models: PulsarModel (PINT integration)" >> status-snapshot.txt
-	@echo "- Controllers: ProjectController (lifecycle)" >> status-snapshot.txt
-	@echo "- Views: PlkView (matplotlib), MainWindow (Qt)" >> status-snapshot.txt
+	@echo "Multi-GUI Architecture:" >> status-snapshot.txt
+	@echo "- Core Layer (pylk/core/): GUI-agnostic business logic" >> status-snapshot.txt
+	@echo "  - Models: PulsarModel (PINT integration)" >> status-snapshot.txt
+	@echo "  - Controllers: ProjectController (lifecycle)" >> status-snapshot.txt
+	@echo "  - Interfaces: ModelInterface, ControllerInterface, SignalInterface" >> status-snapshot.txt
+	@echo "- GUI Layer (pylk/gui/): Framework-specific implementations" >> status-snapshot.txt
+	@echo "  - Qt Adapters: QtPulsarModelAdapter, QtProjectControllerAdapter" >> status-snapshot.txt
+	@echo "  - Qt Widgets: MainWindow, PlkView (matplotlib)" >> status-snapshot.txt
+	@echo "  - Factory Pattern: GuiFactory for framework selection" >> status-snapshot.txt
+	@echo "- Command-line: --gui option for GUI framework selection" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
 	@echo "===== TEST STATUS =====" >> status-snapshot.txt
 	@make fast 2>&1 | tail -1 >> status-snapshot.txt
@@ -119,6 +129,30 @@ meta-snapshot:
 	@SNAPSHOT_EXCLUDES="pylk tests .devcontainer" \
 		tools/repo_view/snapshot.sh > meta-snapshot.txt
 	@echo "[rv] wrote meta-snapshot.txt"
+
+# Core layer snapshot (GUI-agnostic business logic)
+core-snapshot:
+	@SNAPSHOT_PATHS="pylk/core" SNAPSHOT_EXCLUDES="node_modules .venv dist out *.patch __pycache__" \
+		tools/repo_view/snapshot.sh > snapshot-core.txt
+	@echo "[rv] wrote snapshot-core.txt"
+
+# GUI layer snapshot (framework-specific implementations)
+gui-snapshot:
+	@SNAPSHOT_PATHS="pylk/gui" SNAPSHOT_EXCLUDES="node_modules .venv dist out *.patch __pycache__" \
+		tools/repo_view/snapshot.sh > snapshot-gui.txt
+	@echo "[rv] wrote snapshot-gui.txt"
+
+# Workflow snapshot (all *.md files in main and prompts directories, excluding logs)
+workflow-snapshot:
+	@find . -name "*.md" -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./.venv/*" -not -path "./dist/*" -not -path "./out/*" -not -path "./prompts/log/*" | \
+		grep -E "(prompts/|^\./[^/]*\.md$$)" | \
+		sort | \
+		while read file; do \
+			echo "===== $$file ====="; \
+			cat "$$file"; \
+			echo; \
+		done > snapshot-workflow.txt
+	@echo "[rv] wrote snapshot-workflow.txt"
 
 log-prompt:
 	@PROMPT="$(PROMPT)" RESPONSE="$(RESPONSE)" tools/log_prompt.sh
@@ -137,13 +171,14 @@ help:
 	@echo "  rag-dump          - dump RAG data for cursor (OUT=.cursor/rag_context.md)"
 	@echo "  ai-plan           - quick block for prompts/roles/feature_implementer.md with RAG context (AI_OUT=.cursor/ai_context.md)"
 	@echo "  lint              - run ruff + black check"
-	@echo "  lint-no-pint-in-widgets - check no PINT imports in widgets"
+	@echo "  lint-no-pint-in-widgets - check no PINT imports in widget directories"
 	@echo "  test              - run pytest"
 	@echo "  coverage          - run pytest with coverage report"
 	@echo "  install-pint      - install PINT (pint-pulsar) with fallback strategies"
 	@echo "  check-pint        - check if PINT is available and show version"
 	@echo "  fast              - minimal checks for quick iteration"
 	@echo "  full              - full quality gate (pre-commit + pytest + PINT check)"
+	@echo "  show-rules        - display shared rules from prompts/shared/rules.md"
 	@echo ""
 	@echo "RAG Variables (defaults):"
 	@echo "  PROFILE=pint      - RAG profile to use"
@@ -157,7 +192,9 @@ help:
 	@echo "  tests-snapshot    - snapshot tests/ into snapshot-tests.txt"
 	@echo "  full-snapshot     - snapshot entire codebase into full-snapshot.txt"
 	@echo "  api-snapshot      - snapshot Python API signatures into api-snapshot.txt"
-	@echo "  status-snapshot   - snapshot project status and architecture into status-snapshot.txt"
+	@echo "  status-snapshot   - snapshot project status and Multi-GUI architecture into status-snapshot.txt"
 	@echo "  meta-snapshot     - snapshot documentation (no code) into meta-snapshot.txt"
+	@echo "  core-snapshot     - snapshot core layer (GUI-agnostic business logic) into snapshot-core.txt"
+	@echo "  gui-snapshot      - snapshot GUI layer (framework-specific implementations) into snapshot-gui.txt"
+	@echo "  workflow-snapshot - snapshot all *.md files (main + prompts) into snapshot-workflow.txt"
 	@echo "  log-prompt        - log a manual prompt/response to prompts/log/"
-	@echo "  show-rules        - display shared rules from prompts/shared/rules.md"
