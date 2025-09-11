@@ -58,7 +58,20 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **CRITICAL**: Verify git tree is clean before implementation starts
 - **CRITICAL**: AI will propose feature branch creation for human approval
 
-### 3. Craft the Prompt
+### 3. Git Workflow Integration
+- **CRITICAL**: Include git workflow requirements in every prompt
+- **Feature branch creation**: Must be specified in prompt
+- **Branch naming**: Use `feat/<name>/<slug>` format
+- **Pre-implementation check**: AI must verify git status first
+- **Implementation isolation**: AI must work only on feature branch
+
+### 4. Milestone Structure Requirements
+- **PAUSE enforcement**: Every milestone must end with PAUSE line
+- **Human validation**: Each milestone requires human approval
+- **Incremental testing**: Human tests after each milestone
+- **Amendment support**: Human can request changes between milestones
+
+### 5. Craft the Prompt
 - **Start with role** (e.g., "The AI is the Feature Implementer")
 - **Include goal** (clear, specific description)
 - **Add context** (RAG, constraints, examples)
@@ -90,16 +103,24 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 ## RAG Context
 {output from make rag-dump if PINT integration needed}
 
-## Git Workflow
-See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.
+## Git Workflow Requirements
+**CRITICAL**: AI must follow this exact sequence:
 
-**Key points:**
-- **CRITICAL**: Check git status before ANY file modifications
-- **If git status is clean**: AI creates feature branch directly
-- **If git status is dirty**: ABORT and ask human to clean up first
-- **AI executes git commands** directly (human approval required by interface design)
-- **Branch naming**: `feat/<name>/<slug>` for features
-- **NEVER work on main branch** - Always work on feature branch
+1. **Check git status**: `git status --porcelain`
+2. **Verify branch**: Ensure working on feature branch, not main
+3. **Create feature branch**: `git checkout -b feat/<name>/<slug>` if needed
+4. **Clean working directory**: No uncommitted changes allowed
+5. **Implement on feature branch**: Never work on main branch
+
+## Milestone Pause Protocol
+**CRITICAL**: AI must follow this exact sequence:
+
+1. **Complete milestone**: Implement all planned changes
+2. **Run verification**: `make fast` to check for errors
+3. **Add PAUSE line**: Exact text: "PAUSE: Milestone complete. Run `make fast` to verify, then continue."
+4. **Provide summary**: Use milestone summary format
+5. **STOP AND WAIT**: Do not continue until human approval
+6. **Wait for human**: Human must test and approve before continuing
 
 ## Constraints
 - Follow MVC pattern (no PINT in widgets)
