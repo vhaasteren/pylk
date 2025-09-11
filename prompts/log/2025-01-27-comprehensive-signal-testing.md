@@ -17,6 +17,8 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - **If git status is dirty**: ABORT and ask human to clean up first
 - **AI executes git commands** directly (human approval required by interface design)
 - **Branch naming**: `feat/comprehensive-qt-signal-testing` for this feature
+- **Base branch**: Branch off from `feat/toa-selection-interaction/phase-1-1`
+- **Merge target**: Merge back into `feat/toa-selection-interaction/phase-1-1` when complete
 - **NEVER work on main branch** - Always work on feature branch
 
 ## Constraints
