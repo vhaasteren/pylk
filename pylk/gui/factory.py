@@ -11,11 +11,12 @@ class GuiFactory:
     """Factory for creating GUI components."""
 
     @staticmethod
-    def create_main_window(gui_framework: str = "qt") -> Any:
+    def create_main_window(gui_framework: str = "qt", testpulsar: bool = False) -> Any:
         """Create a main window for the specified GUI framework.
 
         Args:
             gui_framework: The GUI framework to use ("qt", "tkinter", etc.)
+            testpulsar: Whether to load a mock pulsar for testing
 
         Returns:
             Main window instance for the specified framework
@@ -24,7 +25,7 @@ class GuiFactory:
             ValueError: If the GUI framework is not supported
         """
         if gui_framework.lower() == "qt":
-            return QtMainWindow()
+            return QtMainWindow(testpulsar=testpulsar)
         elif gui_framework.lower() == "tkinter":
             raise NotImplementedError("Tkinter GUI not yet implemented")
         else:

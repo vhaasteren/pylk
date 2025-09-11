@@ -16,7 +16,7 @@ See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory)
 - **If git status is clean**: AI creates feature branch directly
 - **If git status is dirty**: ABORT and ask human to clean up first
 - **AI executes git commands** directly (human approval required by interface design)
-- **Branch naming**: `feat/comprehensive-signal-testing` for this feature
+- **Branch naming**: `feat/comprehensive-qt-signal-testing` for this feature
 - **NEVER work on main branch** - Always work on feature branch
 
 ## Constraints

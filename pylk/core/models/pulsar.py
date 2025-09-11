@@ -11,6 +11,7 @@ import numpy as np
 
 from ..interfaces.model_interface import ModelInterface
 from ..interfaces.signal_interface import SignalInterface
+from ..mocks import generate_mock_pulsar_data
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +147,45 @@ class PulsarModel(ModelInterface):
             self.clear()
             raise
 
+    def load_mock_data(self) -> None:
+        """Load mock pulsar data for testing purposes.
+
+        This method generates synthetic pulsar data with predefined characteristics:
+        - 100 TOAs in the range [54000, 60000] seconds
+        - Residuals following a sine function: sin(TOA * π * 2 / 2000) * 1e-7
+        - Constant errors of 1e-7 seconds
+        """
+        try:
+            logger.info("Loading mock pulsar data for testing")
+
+            # Generate mock data
+            self._model, self._toas, self._residuals = generate_mock_pulsar_data()
+
+            # Set mock paths
+            self._par_path = "MOCK_PAR"
+            self._tim_path = "MOCK_TIM"
+
+            logger.info(f"Successfully loaded mock model: {self._model.PSR.value}")
+            logger.info(f"Loaded {len(self._toas)} mock TOAs")
+
+            # Initialize selection mask
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+            logger.debug(f"Initialized selection mask for {len(self._toas)} mock TOAs")
+
+            # Emit signals if signal handler is available
+            if self._signal_handler:
+                self._signal_handler.emit("modelChanged")
+                self._signal_handler.emit("toasChanged")
+                self._signal_handler.emit("selectionChanged", self._selected_mask)
+
+            # Compute and emit residuals
+            self.compute_prefit_residuals()
+
+        except Exception as e:
+            logger.error(f"Failed to load mock data: {e}", exc_info=True)
+            self.clear()
+            raise
+
     def compute_prefit_residuals(self) -> dict[str, Any]:
         """Compute pre-fit residuals and emit residualsChanged signal.
 
@@ -157,19 +197,32 @@ class PulsarModel(ModelInterface):
             return {}
 
         try:
-            # Compute residuals
-            self._residuals = Residuals(self._toas, self._model)
+            # Check if we're using mock data
+            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
+                # For mock data, residuals are already computed
+                mjd = self._toas.get_mjds().value
+                res_us = self._residuals.time_resids.to("us").value
+                err_us = self._toas.get_errors().to("us").value
 
-            # Extract data as plain numpy arrays
-            mjd = self._toas.get_mjds().value  # Convert to plain numpy array
-            res_us = self._residuals.time_resids.to("us").value  # Convert to microseconds
-            err_us = self._toas.get_errors().to("us").value  # Convert to microseconds
+                # Compute RMS
+                rms_us = float(np.sqrt(np.mean(res_us**2)))
+                n = len(mjd)
 
-            # Compute RMS
-            rms_us = float(np.sqrt(np.mean(res_us**2)))
-            n = len(mjd)
+                payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
+            else:
+                # For real PINT data, compute residuals
+                self._residuals = Residuals(self._toas, self._model)
 
-            payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
+                # Extract data as plain numpy arrays
+                mjd = self._toas.get_mjds().value  # Convert to plain numpy array
+                res_us = self._residuals.time_resids.to("us").value  # Convert to microseconds
+                err_us = self._toas.get_errors().to("us").value  # Convert to microseconds
+
+                # Compute RMS
+                rms_us = float(np.sqrt(np.mean(res_us**2)))
+                n = len(mjd)
+
+                payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
 
             logger.info(f"Computed residuals: {n} points, RMS = {rms_us:.2f} μs")
 
