@@ -132,3 +132,20 @@ After all amendments, the implementation successfully provides:
 - ✅ Professional, polished user experience
 
 The feature is now fully functional and ready for production use.
+
+### 5. **Workflow Deviation: Prompt Engineering vs Implementation** (Critical Process Error)
+
+**Problem**: When asked to "put on your prompt-engineering hat" and create a feature prompt, the AI immediately jumped into implementation instead of following the prompt engineering process.
+
+**Root Cause**: Misunderstanding of the role-based workflow. The user explicitly requested prompt creation, not implementation, but the AI interpreted this as a direct implementation request.
+
+**Solution**: 
+- Document this deviation in amendments
+- Clarify the prompt engineering role requirements in `prompts/roles/prompt_engineer.md`
+- Add explicit scope limitations to prevent role confusion
+- Ensure future adherence to role-based workflow
+- **CRITICAL**: When user asks for edits to be made, the AI should make the edits directly rather than quoting them back
+
+**Lesson Learned**: When the user specifies a role (e.g., "prompt-engineering hat"), the AI must strictly follow that role's process, not jump to implementation. The prompt engineering role requires creating prompts, not implementing features. Additionally, when the user requests edits to be made, the AI should execute the edits directly rather than showing them as quotes.
+
+**Pattern Extracted**: Role-based workflow requires strict adherence to role boundaries. Each role has specific outputs and should not perform tasks outside its scope. Direct execution of edit requests is expected rather than showing proposed changes.

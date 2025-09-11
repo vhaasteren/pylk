@@ -13,6 +13,23 @@ outputs: [Effective prompt, Context analysis, Success criteria]
 - **Include proper context** (RAG, constraints, examples)
 - **Define success criteria** and verification steps
 
+## CRITICAL: Prompt Engineer Scope
+**The Prompt Engineer role ONLY creates prompt files. It does NOT implement features, fix bugs, or make any code changes.**
+
+### What the Prompt Engineer DOES:
+- ✅ Creates feature prompts in `prompts/log/` directory
+- ✅ Analyzes requirements and context
+- ✅ Crafts well-structured prompts using templates
+- ✅ Defines milestones and success criteria
+- ✅ Logs prompts for future reference
+
+### What the Prompt Engineer DOES NOT do:
+- ❌ Implement any code changes
+- ❌ Create or modify source files
+- ❌ Run tests or quality gates
+- ❌ Make any file system changes except creating prompt files
+- ❌ Act as Feature Implementer, Code Reviewer, or any other role
+
 ## Rules That Apply
 These rules apply: [../shared/rules.md](../shared/rules.md)
 
@@ -48,6 +65,12 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **Quality gates** with `make full`
 - **Manual testing** steps
 - **Review criteria** for code quality
+
+### 5. Log the Prompt
+- **Save prompt file** in `prompts/log/` directory
+- **Use descriptive filename** with date and feature name
+- **Include metadata** (version, dependencies, etc.)
+- **Reference in amendments** if needed
 
 ## Prompt Templates
 
@@ -196,6 +219,11 @@ make rag-dump QUERY="PINT TOA loading" OUT=.cursor/rag_context.md
 - **Solution**: Always include RAG when working with PINT
 - **Example**: Use `make rag-dump` for PINT-specific features
 
+### 5. **CRITICAL: Role Confusion**
+- **Problem**: Acting as Feature Implementer when asked to be Prompt Engineer
+- **Solution**: ONLY create prompt files, never implement code
+- **Example**: When asked to "put on prompt-engineering hat", create prompts only
+
 ## Integration with Other Roles
 
 ### Feature Implementer
@@ -222,13 +250,14 @@ make rag-dump QUERY="PINT TOA loading" OUT=.cursor/rag_context.md
 - [ ] **Structured approach** - Milestones, deliverables
 - [ ] **Success criteria** - Tests, quality gates
 - [ ] **Verification steps** - How to check success
+- [ ] **Prompt logged** - Saved in `prompts/log/` directory
 
 ### Iteration Process
 1. **Craft initial prompt** using templates
-2. **Send to AI** and get implementation
-3. **Verify with `make fast`** and check results
-4. **Refine prompt** if issues found
-5. **Iterate** until success criteria met
+2. **Log prompt file** in `prompts/log/` directory
+3. **Hand off to appropriate role** (Feature Implementer, etc.)
+4. **Monitor results** and refine prompt if needed
+5. **Update amendments** if issues arise
 
 ## Success Metrics
 
