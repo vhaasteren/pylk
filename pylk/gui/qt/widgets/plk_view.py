@@ -10,10 +10,12 @@ from typing import Any
 import numpy as np
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
-from qtpy.QtCore import QEvent, Slot
+from qtpy.QtCore import QEvent, Qt, Slot
+from qtpy.QtGui import QKeyEvent
 from qtpy.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
+    QMessageBox,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -95,6 +97,7 @@ class PlkView(QWidget):
 
         print("DEBUG: Setting focus policy to StrongFocus")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         print(f"DEBUG: Focus policy set, current focus: {self.hasFocus()}")
         print("DEBUG: _setup_interaction completed")
 
@@ -382,14 +385,18 @@ class PlkView(QWidget):
 
         if event.button == 1:  # Left click
             print(f"DEBUG: Left click at ({event.xdata}, {event.ydata})")
-            # Ensure the widget has focus for keyboard events
+            # Ensure the widget and canvas have focus for keyboard events
             print(f"DEBUG: Before setFocus - focus: {self.hasFocus()}")
             self.setFocus()
+            self.setFocusToCanvas()
             print(f"DEBUG: After setFocus - focus: {self.hasFocus()}")
             self._drag_start = (event.xdata, event.ydata)
             self._is_dragging = False
         elif event.button == 3:  # Right click
             print(f"DEBUG: Right click at ({event.xdata}, {event.ydata})")
+            # Ensure the widget and canvas have focus for keyboard events
+            self.setFocus()
+            self.setFocusToCanvas()
             # Right click for deletion - first select the TOA, then delete it
             index = self._coord_to_point(event.xdata, event.ydata)
             print(f"DEBUG: Coord to point returned index: {index}")
@@ -451,40 +458,117 @@ class PlkView(QWidget):
             )
 
     def _on_key_press(self, event) -> None:
-        """Handle keyboard events."""
+        """Handle matplotlib keyboard events - delegate to Qt handler."""
         print(
-            f"DEBUG: _on_key_press called - key='{event.key}', inaxes={event.inaxes}, model_loaded={self._model.is_loaded if self._model else False}, focus={self.hasFocus()}"
+            f"DEBUG: Matplotlib _on_key_press called - key='{event.key}', inaxes={event.inaxes}, model_loaded={self._model.is_loaded if self._model else False}, focus={self.hasFocus()}"
         )
         print(
-            f"DEBUG: _on_key_press - event type: {type(event)}, event name: {event.name if hasattr(event, 'name') else 'no name'}"
+            f"DEBUG: Matplotlib _on_key_press - event type: {type(event)}, event name: {event.name if hasattr(event, 'name') else 'no name'}"
         )
 
-        if not self._model or not self._model.is_loaded:
-            print("DEBUG: _on_key_press - model not loaded, returning")
+        # Convert matplotlib event to Qt event and delegate to Qt handler
+        qt_key = self._map_matplotlib_key_to_qt(event.key)
+        if qt_key is not None:
+            print(
+                f"DEBUG: Matplotlib key '{event.key}' mapped to Qt key {qt_key}, delegating to Qt handler"
+            )
+            from qtpy.QtGui import QKeyEvent
+
+            qt_event = QKeyEvent(QKeyEvent.KeyPress, qt_key, Qt.KeyboardModifier.NoModifier)
+            self.keyPressEvent(qt_event)
+        else:
+            print(f"DEBUG: Matplotlib key '{event.key}' not mapped, ignoring")
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """Handle Qt key press events (like Qtip does)."""
+        print(f"DEBUG: Qt keyPressEvent called - key={event.key()}, text='{event.text()}'")
+
+        if not self._model:
+            print("DEBUG: Qt keyPressEvent - no model, passing to parent")
+            # Call parent widget's keyPressEvent, not super()
+            if self.parent() and hasattr(self.parent(), "keyPressEvent"):
+                self.parent().keyPressEvent(event)
+            else:
+                super().keyPressEvent(event)
             return
 
-        key = event.key.lower()
-        print(f"DEBUG: Processing key: '{key}'")
+        key = event.key()
 
-        if key == "r":
-            print("DEBUG: Reset key pressed")
-            # Reset selection and plot
-            self._model.clear_selection()
-            self._model.compute_prefit_residuals()
-        elif key == "u":
-            print("DEBUG: Unselect key pressed")
-            # Unselect all TOAs
-            self._model.clear_selection()
-        elif key == "k":
-            print("DEBUG: Rescale key pressed")
-            # Rescale axes
+        if key == Qt.Key.Key_H:
+            print("DEBUG: Qt Help key pressed")
+            self._show_help()
+        elif key == Qt.Key.Key_K:
+            print("DEBUG: Qt Rescale key pressed")
+            self._rescale_plot()
+        elif key == Qt.Key.Key_R:
+            print("DEBUG: Qt Reset key pressed")
+            self._reset_selection()
+        elif key == Qt.Key.Key_U:
+            print("DEBUG: Qt Unselect key pressed")
+            self._unselect_all()
+        else:
+            # Pass to parent for other keys
+            print(f"DEBUG: Qt keyPressEvent - unhandled key {key}, passing to parent")
+            # Call parent widget's keyPressEvent, not super()
+            if self.parent() and hasattr(self.parent(), "keyPressEvent"):
+                self.parent().keyPressEvent(event)
+            else:
+                super().keyPressEvent(event)
+
+    def _show_help(self) -> None:
+        """Show help dialog."""
+        print("DEBUG: _show_help called")
+        help_text = """
+Keyboard Shortcuts:
+- h: Show this help
+- k: Rescale plot axes
+- r: Reset selection
+- u: Unselect all TOAs
+
+Mouse Controls:
+- Left click: Select/deselect TOA
+- Right click: Delete selected TOA
+- Click and drag: Area selection
+        """
+        QMessageBox.information(self, "Pylk Help", help_text)
+
+    def _rescale_plot(self) -> None:
+        """Rescale plot axes."""
+        print("DEBUG: _rescale_plot called")
+        if hasattr(self, "_ax") and self._ax:
             self._ax.relim()
             self._ax.autoscale()
             self._canvas.draw()
-        elif key == "h":
-            print("DEBUG: Help key pressed")
-            # Show help
-            self._show_help()
+
+    def _reset_selection(self) -> None:
+        """Reset selection."""
+        print("DEBUG: _reset_selection called")
+        if self._model and hasattr(self._model, "clear_selection"):
+            self._model.clear_selection()
+            if hasattr(self._model, "compute_prefit_residuals"):
+                self._model.compute_prefit_residuals()
+
+    def _unselect_all(self) -> None:
+        """Unselect all TOAs."""
+        print("DEBUG: _unselect_all called")
+        if self._model and hasattr(self._model, "clear_selection"):
+            self._model.clear_selection()
+
+    def _map_matplotlib_key_to_qt(self, mpl_key: str) -> Qt.Key | None:
+        """Map matplotlib key to Qt key."""
+        key_map = {
+            "h": Qt.Key.Key_H,
+            "k": Qt.Key.Key_K,
+            "r": Qt.Key.Key_R,
+            "u": Qt.Key.Key_U,
+        }
+        return key_map.get(mpl_key.lower())
+
+    def setFocusToCanvas(self) -> None:
+        """Set focus to the matplotlib canvas (like Qtip does)."""
+        print("DEBUG: setFocusToCanvas called")
+        self._canvas.setFocus()
+        print(f"DEBUG: Canvas focus set, canvas has focus: {self._canvas.hasFocus()}")
 
     def _coord_to_point(self, x: float, y: float) -> int | None:
         """Convert click coordinates to TOA index."""
