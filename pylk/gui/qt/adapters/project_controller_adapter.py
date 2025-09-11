@@ -71,6 +71,25 @@ class QtProjectControllerAdapter(QObject):
 
         return qt_model
 
+    def open_mock_project(self) -> QtPulsarModelAdapter:
+        """Open a mock project with synthetic data for testing.
+
+        Returns:
+            The loaded QtPulsarModelAdapter with mock data
+
+        Raises:
+            Exception: If loading fails
+        """
+        # Use core controller to load the mock project
+        core_model = self._core_controller.open_mock_project()
+
+        # Create Qt adapter for the loaded model
+        qt_model = QtPulsarModelAdapter(self)
+        # Copy the core model data to the Qt adapter
+        qt_model._core_model = core_model
+
+        return qt_model
+
     def close_project(self) -> None:
         """Close the current project."""
         self._core_controller.close_project()

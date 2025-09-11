@@ -75,6 +75,30 @@ class ProjectController(ControllerInterface):
 
         return self._model
 
+    def open_mock_project(self) -> PulsarModel:
+        """Open a mock project with synthetic data for testing.
+
+        Returns:
+            The loaded PulsarModel with mock data
+
+        Raises:
+            Exception: If loading fails
+        """
+        # Close any existing project
+        self.close_project()
+
+        # Create new model with signal handler
+        self._model = PulsarModel(self._signal_handler)
+
+        # Load mock data
+        self._model.load_mock_data()
+
+        # Emit signal if signal handler is available
+        if self._signal_handler:
+            self._signal_handler.emit("projectLoaded", self._model)
+
+        return self._model
+
     def close_project(self) -> None:
         """Close the current project."""
         if self._model:

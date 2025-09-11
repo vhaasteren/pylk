@@ -108,6 +108,11 @@ def _parse_arguments(argv: list[str]) -> argparse.Namespace:
         action="version",
         version="Pylk 0.1.0",  # This should be imported from __version__
     )
+    parser.add_argument(
+        "--testpulsar",
+        action="store_true",
+        help="Load a mock pulsar with synthetic data for testing (default: False)",
+    )
     return parser.parse_args(argv[1:])  # Skip script name
 
 
@@ -131,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Create main window using factory
     try:
-        win = GuiFactory.create_main_window(args.gui)
+        win = GuiFactory.create_main_window(args.gui, testpulsar=args.testpulsar)
         win.show()
         return app.exec()
     except (ValueError, NotImplementedError) as e:

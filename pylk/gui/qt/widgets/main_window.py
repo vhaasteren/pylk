@@ -40,11 +40,12 @@ class CentralPlaceholder(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, testpulsar: bool = False) -> None:
         super().__init__()
         self.setWindowTitle("Pylk")
         self._par_path: str | None = None
         self._tim_path: str | None = None
+        self._testpulsar: bool = testpulsar
 
         # Initialize controller using Qt adapter
         self._project_controller = QtProjectControllerAdapter(self)
@@ -56,6 +57,10 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._restore_geometry()
         self._ensure_dock_visibility()
+
+        # Load mock project if testpulsar flag is set
+        if self._testpulsar:
+            self._load_mock_project()
 
     # ---------- UI setup ----------
     def _init_ui(self) -> None:
@@ -183,6 +188,12 @@ class MainWindow(QMainWindow):
 
     # ---------- Handlers ----------
     def _on_open_par(self) -> None:
+        # Purge mock project if it's loaded
+        if self._testpulsar and self._project_controller.is_project_open:
+            self._project_controller.close_project()
+            self._testpulsar = False
+            self._show_placeholder_view()
+
         path, _ = QFileDialog.getOpenFileName(
             self, "Open PAR file", "", "Par files (*.par);;All files (*)"
         )
@@ -193,6 +204,12 @@ class MainWindow(QMainWindow):
         self._maybe_enable_project()
 
     def _on_open_tim(self) -> None:
+        # Purge mock project if it's loaded
+        if self._testpulsar and self._project_controller.is_project_open:
+            self._project_controller.close_project()
+            self._testpulsar = False
+            self._show_placeholder_view()
+
         path, _ = QFileDialog.getOpenFileName(
             self, "Open TIM file", "", "Tim files (*.tim);;All files (*)"
         )
@@ -218,8 +235,19 @@ class MainWindow(QMainWindow):
     def _on_close_project(self) -> None:
         self._par_path = None
         self._tim_path = None
+        self._testpulsar = False
         self._project_controller.close_project()
         self._set_status("Project closed.")
+
+    def _load_mock_project(self) -> None:
+        """Load a mock project with synthetic data for testing."""
+        try:
+            self._set_status("Loading mock pulsar data...")
+            self._project_controller.open_mock_project()
+            self._set_status("Mock pulsar loaded successfully")
+        except Exception as e:
+            self._set_status(f"Error loading mock project: {e}")
+            QMessageBox.critical(self, "Mock Project Error", f"Failed to load mock project:\n{e}")
 
     def _on_prefs(self) -> None:
         QMessageBox.information(
