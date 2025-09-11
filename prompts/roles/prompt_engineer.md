@@ -125,10 +125,15 @@ git checkout -b feat/<name>/<slug>
 - End each milestone with PAUSE line
 
 ## Milestone Structure
-- Milestone 1: {first component}
-- Milestone 2: {second component}
-- Milestone 3: {integration}
-- Milestone 4: {polish and UX}
+- **Prompt Engineer decides milestone count** based on feature complexity
+- **Target**: 2-6 milestones per feature (flexible based on complexity)
+- **LOC limit**: Maximum 300 LOC per milestone (hard constraint)
+- **Focus**: Each milestone should be a logical, testable unit of work
+- **Complexity guidance**:
+  - Simple features: 2-3 milestones
+  - Medium features: 3-4 milestones  
+  - Complex features: 4-6 milestones
+  - Architectural changes: 5-8 milestones (with approval)
 
 ## Success Criteria
 - All tests pass (`make full`)
@@ -236,6 +241,7 @@ make rag-dump QUERY="PINT TOA loading" OUT=.cursor/rag_context.md
 - **Problem**: Too many constraints, too complex structure
 - **Solution**: Start simple, add complexity as needed
 - **Example**: Don't define 10 milestones for a simple bug fix
+- **Milestone count**: Use appropriate milestone count for complexity (2-6 typical range)
 
 ### 2. Under-specifying
 - **Problem**: Too vague, no context, no structure

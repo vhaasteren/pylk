@@ -15,8 +15,14 @@ PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 - **Human decides** whether to continue or request amendments
 - **Only after human approval** does AI continue to next milestone
 
-### Milestone Size Limit
-- **Maximum 300 LOC per milestone**
+### Milestone Guidelines
+- **Maximum 300 LOC per milestone** (hard constraint)
+- **Milestone count**: Determined by Prompt Engineer based on feature complexity
+- **Typical range**: 2-6 milestones per feature
+  - Simple features: 2-3 milestones
+  - Medium features: 3-4 milestones  
+  - Complex features: 4-6 milestones
+  - Architectural changes: 5-8 milestones (with approval)
 - Count includes all changes: new code, modifications, tests
 - If approaching limit, split into smaller milestones
 
@@ -159,6 +165,7 @@ git checkout -b feat/<name>/<slug>
 
 ### Milestone Quality
 - **Median milestone size**: Target 200-300 LOC
+- **Milestone count**: Appropriate for feature complexity (2-6 typical range)
 - **Amendment rate**: Target <20% of milestones
 - **Time to green**: Target <5 minutes from PAUSE to `make fast` success
 

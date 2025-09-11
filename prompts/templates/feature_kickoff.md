@@ -15,9 +15,11 @@
 4. **Post-merge follow-ups** (bullets)
 
 ## Milestone Structure
-- **Maximum 300 LOC per milestone**
+- **Prompt Engineer decides milestone count** based on feature complexity
+- **Maximum 300 LOC per milestone** (hard constraint)
 - **End each milestone with PAUSE line**
 - **Run `make fast` after each milestone**
+- **Typical range**: 2-6 milestones (simple to complex features)
 
 ## Success Criteria
 - Code follows MVC pattern (no PINT in widgets)

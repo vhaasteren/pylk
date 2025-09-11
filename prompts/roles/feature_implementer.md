@@ -66,6 +66,14 @@ git checkout -b feat/<name>/<slug>
 ## RAG Context (optional; paste if relevant to goal)
 {rag_dump}
 
+## Constraints
+- Follow MVC pattern (no PINT in widgets)
+- Include tests for all new functionality
+- Use Qt signals/slots for communication
+- Maximum 300 LOC per milestone
+- End each milestone with PAUSE line
+- **Milestone count**: Determined by Prompt Engineer based on feature complexity
+
 ## PAUSE Line
 **Every milestone MUST end with this exact line:**
 ```
