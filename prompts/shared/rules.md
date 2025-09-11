@@ -4,20 +4,63 @@
 
 ## Core Behavioral Rules
 
-### PAUSE Line (Non-Negotiable)
+### Milestone Pause Protocol (MANDATORY)
+
+#### Step 1: Milestone Completion
 **Every milestone MUST end with this exact line:**
 ```
 PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 ```
 
+#### Step 2: AI Actions After PAUSE
 **CRITICAL: AI MUST ACTUALLY STOP AND WAIT**
 - **AI runs `make fast`** automatically to verify changes
 - **AI then STOPS and WAITS** for human response
 - **AI does NOT continue** to the next milestone automatically
+- **AI provides summary** of what was accomplished in the milestone
+
+#### Step 3: Human Actions After PAUSE
 - **Human runs the actual app** to test functionality
 - **Human may run additional tests** as needed
+- **Human inspects code changes** for quality and correctness
 - **Human decides** whether to continue or request amendments
+
+#### Step 4: Continuation Protocol
 - **Only after human approval** does AI continue to next milestone
+- **Human must explicitly say "continue"** or similar
+- **AI must acknowledge** human approval before proceeding
+
+#### Step 5: Amendment Protocol
+- **If human requests changes**: AI implements amendments
+- **After amendments**: AI runs `make fast` again
+- **After green**: AI waits for human approval again
+- **Only then**: AI may continue to next milestone
+
+#### Step 6: Milestone Summary Format
+**AI must provide this summary after each PAUSE:**
+```markdown
+## Milestone X Complete
+
+### What Was Implemented
+- [List of specific changes made]
+- [Files created/modified]
+- [Key functionality added]
+
+### Verification Status
+- [ ] `make fast` passes
+- [ ] Code compiles without errors
+- [ ] Basic functionality works
+- [ ] No obvious bugs introduced
+
+### Next Steps
+- [Brief description of next milestone]
+- [Expected deliverables]
+
+### Human Action Required
+- [ ] Test the application
+- [ ] Review code changes
+- [ ] Approve continuation or request amendments
+```
 
 **For architectural changes:**
 - App may be in unusable state between milestones (acceptable with prior approval)
@@ -61,24 +104,48 @@ PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 - Git operations are **prohibited** unless the human explicitly instructs:
   - No `git add/commit/push/branch` initiated by the AI
 
-### Pre-Implementation Git Check (MANDATORY)
+### Pre-Implementation Git Workflow (MANDATORY)
+
+#### Step 1: Git Status Check
 **CRITICAL**: Before making ANY file modifications, check git status:
 ```bash
 git status --porcelain
 ```
-- **If output is empty**: Propose feature branch creation for human approval
+
+#### Step 2: Branch Verification and Creation
+**CRITICAL**: Verify current branch and create feature branch if needed:
+```bash
+# Check current branch
+git branch --show-current
+
+# If on main branch, create feature branch
+git checkout -b feat/<name>/<slug>
+
+# If on feature branch, verify it's appropriate for the work
+```
+
+#### Step 3: Clean Working Directory
+- **If output is empty**: Proceed with implementation
 - **If output contains files**: ABORT and ask human to clean up git tree
 - **Human must**: Commit, stash, or discard changes before implementation starts
 - **This prevents**: Accidental commits of unrelated changes
 
-### Feature Branch Creation
-**If git status is clean**, create feature branch:
-```bash
-git checkout -b feat/<name>/<slug>
-```
-- **AI executes the command** directly (human approval required by interface design)
-- **Human must approve** the branch creation through the interface
-- **AI proceeds** with implementation after branch is created
+#### Step 4: Feature Branch Naming Convention
+- **Format**: `feat/<feature-name>/<short-slug>`
+- **Examples**: 
+  - `feat/mock-pulsar-testing/mock-data`
+  - `feat/signal-fixes/selection-events`
+  - `feat/plotting-enhancements/zoom-pan`
+
+#### Step 5: Implementation on Feature Branch
+- **NEVER work on main branch** for feature development
+- **Always work on feature branch** created in Step 2
+- **Commit changes** to feature branch as work progresses
+
+#### Step 6: Emergency Protocol
+- **If main branch changes**: AI must rebase feature branch
+- **If conflicts arise**: AI must resolve with human guidance
+- **If feature needs to be abandoned**: Human can delete feature branch
 
 ## Architecture Rules
 
