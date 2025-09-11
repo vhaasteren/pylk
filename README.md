@@ -72,6 +72,27 @@ xhost +localhost
 ```
 This is required for GUI applications to work in the Docker container.
 
+### 🔧 Automatic X11 Detection
+The application now includes automatic X11 forwarding detection and user-friendly error handling:
+
+- **Automatic Detection**: The app checks if X11 forwarding is working before starting
+- **Interactive Fix**: If X11 issues are detected, you'll be prompted to fix them automatically
+- **Helpful Messages**: Clear error messages with specific instructions
+- **Graceful Fallback**: The app exits cleanly if X11 cannot be fixed
+
+When you run `pylk`, you may see:
+```
+🔧 Detecting X11 forwarding issues...
+⚠️  X11 Forwarding Issue Detected
+
+The GUI cannot be displayed because X11 forwarding is not properly configured.
+This is common in Docker containers after a reboot.
+
+Would you like to attempt to fix this automatically? [y/N]
+```
+
+Simply type `y` and press Enter to let the app try to fix the issue automatically.
+
 ### Start the GUI Application
 Once the container is running, you can start the PINT GUI:
 

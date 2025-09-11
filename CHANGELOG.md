@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Window sizing** - Minimum window size set to 1000x800 pixels (matching pintk)
 - **Plot widget sizing** - PlkView automatically ensures at least 80% of main window width for proper plot display
 - **Dock widget synchronization** - Dock widget close buttons ('x') now automatically update corresponding menu bar checkboxes
+- **X11 Forwarding Detection** - Automatic detection of X11 forwarding issues in containerized environments
+- **Interactive X11 Fix** - User-friendly terminal prompts to fix X11 forwarding issues automatically
+- **Container Environment Detection** - Support for Docker, Kubernetes, and devcontainer environments
+- **X11 Diagnosis System** - Detailed diagnosis with specific recommendations for X11 issues
 - Comprehensive development workflow documentation (`development-workflow.md`)
 - AI prompt templates for planning, reviewing, and committing (`prompts/`)
 - RAG (Retrieval-Augmented Generation) tools for AI-assisted development
