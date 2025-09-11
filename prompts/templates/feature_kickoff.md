@@ -17,9 +17,8 @@
 ## Milestone Structure
 - **Prompt Engineer decides milestone count** based on feature complexity
 - **Maximum 300 LOC per milestone** (hard constraint)
-- **End each milestone with PAUSE line**
+- **End each milestone with PAUSE line** (see shared/rules.md for details)
 - **Run `make fast` after each milestone**
-- **AI MUST ACTUALLY STOP AND WAIT** for human approval between milestones
 - **Typical range**: 2-6 milestones (simple to complex features)
 
 **For architectural changes:**

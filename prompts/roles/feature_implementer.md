@@ -35,33 +35,15 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **The Feature Implementer has agent permissions** and should use them
 
 ## Git Workflow
+See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.
+
+**Key points:**
 - **CRITICAL**: Check git status before ANY file modifications
-- **If git status is clean**: AI proposes feature branch creation for human approval
+- **If git status is clean**: AI creates feature branch directly
 - **If git status is dirty**: ABORT and ask human to clean up first
-- **Feature Implementer works on existing branch** (assumes branch exists)
-- **Feature Implementer proposes git commands** (branch, add, commit, push) for human approval
-- **Human approves git operations** - AI has no git execution permissions
+- **AI executes git commands** directly (human approval required by interface design)
 - **Branch naming**: `feat/<name>/<slug>` for features, `fix/<name>/<slug>` for bugs
 - **NEVER work on main branch** - Always work on feature branch
-
-## Pre-Implementation Git Check
-**MANDATORY FIRST STEP**: Before making any file modifications, check git status:
-```bash
-git status --porcelain
-```
-- **If output is empty**: Propose feature branch creation for human approval
-- **If output contains files**: ABORT and ask human to clean up git tree
-- **Human must**: Commit, stash, or discard changes before implementation starts
-- **This prevents**: Accidental commits of unrelated changes
-
-## Feature Branch Creation
-**If git status is clean**, propose branch creation:
-```bash
-git checkout -b feat/<name>/<slug>
-```
-- **AI proposes the command** for human approval
-- **Human approves** the branch creation
-- **Only after approval** does AI proceed with implementation
 
 ## RAG Context (optional; paste if relevant to goal)
 {rag_dump}
@@ -75,21 +57,4 @@ git checkout -b feat/<name>/<slug>
 - **Milestone count**: Determined by Prompt Engineer based on feature complexity
 
 ## PAUSE Line
-**Every milestone MUST end with this exact line:**
-```
-PAUSE: Milestone complete. Run `make fast` to verify, then continue.
-```
-
-**CRITICAL: AI MUST ACTUALLY STOP AND WAIT**
-- **AI runs `make fast`** automatically to verify changes
-- **AI then STOPS and WAITS** for human response
-- **AI does NOT continue** to the next milestone automatically
-- **Human runs the actual app** to test functionality
-- **Human may run additional tests** as needed
-- **Human decides** whether to continue or request amendments
-- **Only after human approval** does AI continue to next milestone
-
-**For architectural changes:**
-- App may be in unusable state between milestones (acceptable with prior approval)
-- Tests may fail temporarily during refactoring (acceptable with prior approval)
-- Human should verify each milestone before proceeding
+See [shared/rules.md](../shared/rules.md#pause-line-non-negotiable) for details.

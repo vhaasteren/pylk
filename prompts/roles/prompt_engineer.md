@@ -89,40 +89,22 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 {output from make rag-dump if PINT integration needed}
 
 ## Git Workflow
+See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.
+
+**Key points:**
 - **CRITICAL**: Check git status before ANY file modifications
-- **If git status is clean**: AI proposes feature branch creation for human approval
+- **If git status is clean**: AI creates feature branch directly
 - **If git status is dirty**: ABORT and ask human to clean up first
-- Feature Implementer works on existing branch
-- Feature Implementer proposes git commands for human approval
-- Human approves git operations (AI has no git execution permissions)
-- Branch naming: feat/<name>/<slug> for features
+- **AI executes git commands** directly (human approval required by interface design)
+- **Branch naming**: `feat/<name>/<slug>` for features
 - **NEVER work on main branch** - Always work on feature branch
-
-## Pre-Implementation Git Check
-**MANDATORY FIRST STEP**: Before making any file modifications, check git status:
-```bash
-git status --porcelain
-```
-- **If output is empty**: Propose feature branch creation for human approval
-- **If output contains files**: ABORT and ask human to clean up git tree
-- **Human must**: Commit, stash, or discard changes before implementation starts
-- **This prevents**: Accidental commits of unrelated changes
-
-## Feature Branch Creation
-**If git status is clean**, propose branch creation:
-```bash
-git checkout -b feat/<name>/<slug>
-```
-- **AI proposes the command** for human approval
-- **Human approves** the branch creation
-- **Only after approval** does AI proceed with implementation
 
 ## Constraints
 - Follow MVC pattern (no PINT in widgets)
 - Include tests for all new functionality
 - Use Qt signals/slots for communication
 - Maximum 300 LOC per milestone
-- End each milestone with PAUSE line (AI must actually stop and wait)
+- End each milestone with PAUSE line (see shared/rules.md for details)
 
 ## Milestone Structure
 - **Prompt Engineer decides milestone count** based on feature complexity

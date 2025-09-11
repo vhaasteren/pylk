@@ -29,9 +29,15 @@ PAUSE: Milestone complete. Run `make fast` to verify, then continue.
   - Simple features: 2-3 milestones
   - Medium features: 3-4 milestones  
   - Complex features: 4-6 milestones
-  - Architectural changes: 5-8 milestones (with approval)
+  - Architectural changes: 5-8 milestones (with explicit human approval before implementation)
 - Count includes all changes: new code, modifications, tests
 - If approaching limit, split into smaller milestones
+
+### Large Architectural Changes
+- For architectural refactoring implemented across multiple milestones
+- Total LOC may exceed 500 per commit (acceptable with prior approval)
+- Use `git commit --no-verify` with explanation in commit message
+- Document why milestone size limits were exceeded
 
 ### Command Execution Policy
 
@@ -64,13 +70,13 @@ git status --porcelain
 - **This prevents**: Accidental commits of unrelated changes
 
 ### Feature Branch Creation
-**If git status is clean**, propose branch creation:
+**If git status is clean**, create feature branch:
 ```bash
 git checkout -b feat/<name>/<slug>
 ```
-- **AI proposes the command** for human approval
-- **Human approves** the branch creation
-- **Only after approval** does AI proceed with implementation
+- **AI executes the command** directly (human approval required by interface design)
+- **Human must approve** the branch creation through the interface
+- **AI proceeds** with implementation after branch is created
 
 ## Architecture Rules
 
