@@ -12,6 +12,7 @@ outputs: [Crisp amendment, Pattern extraction, Rule updates]
 - **Write crisp amendments** that capture root causes and solutions
 - **Identify rule updates** needed to prevent recurrence
 - **Extract successful patterns** for reuse
+- **Update blackboard documents** to reflect resolved issues and lessons learned
 
 ## Input Requirements
 - **Failure description** with symptoms and impact

@@ -12,6 +12,7 @@ outputs: [Short plan, Direct file modifications, Tests, Pause line]
 - **Make direct file modifications** using available tools (no diffs or patches)
 - **Include tests** for all new functionality
 - **End each milestone with PAUSE line** for verification
+- **Update blackboard documents** when issues are resolved or new issues discovered
 - **CRITICAL**: Always use tools to modify files directly, never output code in chat
 - **Git workflow**: Work on feature branch, human handles git operations
 
@@ -25,7 +26,8 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 1) **Short plan** (steps + risks)
 2) **Direct file modifications** (using tools to create/modify files directly)
 3) **Tests** (if logic changed)
-4) **Post-merge follow-ups** (bullets)
+4) **Blackboard updates** (mark resolved issues, add new issues)
+5) **Post-merge follow-ups** (bullets)
 
 ## CRITICAL: File Modification Process
 - **ALWAYS use available tools** (write, search_replace, MultiEdit) to modify files
@@ -33,6 +35,12 @@ These rules apply: [../shared/rules.md](../shared/rules.md)
 - **Create new files** using the write tool
 - **Modify existing files** using search_replace or MultiEdit tools
 - **The Feature Implementer has agent permissions** and should use them
+
+## Blackboard Maintenance
+- **Update Current Issues**: Mark resolved issues as ✅, add new issues as ❌
+- **Update Status**: Reflect current implementation status accurately
+- **Update Evidence**: Include debug logs or test results that support status changes
+- **Maintain Accuracy**: Ensure blackboard reflects actual system state
 
 ## Git Workflow
 See [shared/rules.md](../shared/rules.md#pre-implementation-git-check-mandatory) for details.

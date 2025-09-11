@@ -199,25 +199,61 @@ Model Change → SignalAdapter → Adapter → GUI Component → Visual Update
 - **Rationale**: Enables multiple GUI implementations
 - **Trade-offs**: Some concepts (like signals) are inherently GUI-specific
 
-## Current Status
+## Intended Design Status
 
-### Implemented
-- ✅ Core PulsarModel with selection state
-- ✅ Qt adapters for models and controllers
-- ✅ Qt signal system implementation
-- ✅ PlkView with interaction handling
-- ✅ Basic plotting and user interaction
+### Core Architecture (Designed)
+- ✅ Core PulsarModel with selection state management
+- ✅ GUI-agnostic signal interface design
+- ✅ Adapter pattern for multi-GUI support
+- ✅ Clean separation of concerns (MVC pattern)
 
-### Issues
-- ❌ Signal chain not fully functional (GUI not receiving selection signals)
-- ❌ Visual updates not working for selection changes
-- ❌ Keyboard shortcuts not working
+### Qt Implementation (Designed)
+- ✅ QtPulsarModelAdapter for bridging core to Qt
+- ✅ QtSignalAdapter for Qt-specific signal handling
+- ✅ PlkView with comprehensive interaction handling
+- ✅ MainWindow with menu and dialog management
 
-### Next Steps
-- Debug signal chain connectivity
-- Fix GUI signal reception
-- Implement proper visual feedback
-- Test complete user interaction flow
+### Signal System Design (Intended)
+- ✅ Multi-layer signal abstraction for GUI independence
+- ✅ SignalInterface for generic signal operations
+- ✅ Qt-specific signal implementation via adapters
+- ✅ Loose coupling between core and GUI layers
+
+### Visual Update Design (Intended)
+- ✅ Reactive visual updates based on model state changes
+- ✅ Selection visualization with color/marker changes
+- ✅ Plot updates triggered by signal emissions
+- ✅ Canvas refresh operations for real-time feedback
+
+### User Interaction Design (Intended)
+- ✅ Mouse interactions: left-click select, right-click delete, drag area selection
+- ✅ Keyboard shortcuts: 'h' (help), 'k' (rescale), 'r' (reset), 'u' (unselect)
+- ✅ Visual feedback: selected points highlighted, selection rectangles drawn
+- ✅ Real-time updates: immediate visual response to user actions
+
+## Current Issues
+
+### Signal System Issues
+- ❌ Visual updates not working despite signals being received
+- ❌ Selection changes not reflected in plot appearance
+- ❌ Canvas redraw operations not triggering properly
+
+### Visual Update Pipeline Issues
+- ❌ `_update_plot_with_selection()` method not updating plot correctly
+- ❌ Selection mask not being applied to plot data properly
+- ❌ Matplotlib canvas refresh not working as expected
+
+### User Interaction Issues
+- ✅ Keyboard shortcuts working (h, k, r, u keys)
+- ✅ Mouse interactions working (clicks, drags)
+- ❌ Visual feedback not appearing for selections
+- ❌ Plot not updating after user actions
+
+### Debugging Status
+- ✅ Signal chain is functional (signals being emitted and received)
+- ✅ Keyboard event handling is working
+- ✅ Mouse event handling is working
+- ❌ Visual rendering pipeline is broken
 
 ## Future Considerations
 

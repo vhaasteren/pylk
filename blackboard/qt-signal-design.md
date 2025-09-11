@@ -236,65 +236,101 @@ class PlkView(QWidget):
 - ❌ More code
 - ❌ Performance overhead
 
-## Current Issues in Pylk
+## Intended Signal System Design
 
-### 1. Signal Chain Breakdown
-- **Problem**: Signals emitted but not received by GUI
-- **Root Cause**: Qt signal connections not working properly
-- **Evidence**: Debug logs show signal emission but no GUI reception
+### 1. Multi-Layer Signal Architecture
+- **Design Goal**: GUI-agnostic core with Qt-specific adapters
+- **Implementation**: Core model → SignalAdapter → QtPulsarModelAdapter → PlkView
+- **Benefits**: Enables multiple GUI frameworks while maintaining clean separation
 
-### 2. Qt Signal Connection Issues
-- **Problem**: `signal.emit()` doesn't trigger connected callbacks
-- **Root Cause**: Qt signal/slot system not working as expected
-- **Evidence**: No "Qt Adapter _on_selection_changed_adapter called" messages
+### 2. Signal Interface Abstraction
+- **Design Goal**: Generic signal operations independent of GUI framework
+- **Implementation**: SignalInterface with connect/emit/disconnect methods
+- **Benefits**: Core models remain GUI-agnostic, easy to add new GUI frameworks
 
-### 3. Abstraction Overreach
-- **Problem**: Trying to abstract Qt signals through generic interfaces
-- **Root Cause**: Qt signals are inherently Qt-specific
-- **Evidence**: Signal routing works for some signals but not others
+### 3. Qt Signal Integration
+- **Design Goal**: Seamless integration between generic signals and Qt signals
+- **Implementation**: QtSignalAdapter converts generic signals to Qt signals
+- **Benefits**: Leverages Qt's robust signal/slot system while maintaining abstraction
 
-## Design Recommendations
+### 4. Visual Update Pipeline
+- **Design Goal**: Reactive visual updates based on model state changes
+- **Implementation**: Model changes → Signal emission → GUI reception → Visual update
+- **Benefits**: Automatic UI updates, consistent state management, real-time feedback
 
-### Option 1: Hybrid Approach (Recommended)
-- **Core Models**: Keep GUI-agnostic with simple signal interface
-- **Critical Communication**: Use direct method calls for time-sensitive operations
-- **Non-Critical Communication**: Use signals for loose coupling
-- **Benefits**: Best of both worlds - simple critical path, flexible non-critical path
+## Current Signal System Issues
 
-### Option 2: Simplified Signal System
-- **Remove**: Complex multi-layer signal routing
-- **Keep**: Direct Qt signal connections
-- **Add**: Simple signal forwarding
-- **Benefits**: Maintains abstraction while fixing signal issues
+### Signal Chain Status
+- ✅ **Core Model Signals**: Working - signals being emitted from PulsarModel
+- ✅ **SignalAdapter**: Working - signals being converted to Qt signals
+- ✅ **QtPulsarModelAdapter**: Working - Qt signals being emitted
+- ✅ **PlkView Reception**: Working - GUI receiving selection change signals
+- ❌ **Visual Updates**: Broken - plot not updating despite signal reception
 
-### Option 3: Qtip-Style Direct Calls
-- **Remove**: All signal abstraction
-- **Implement**: Direct method calls like qtip
-- **Benefits**: Simple, working solution
-- **Trade-off**: Loses GUI abstraction
+### Specific Issues Identified
+1. **Visual Update Method**: `_update_plot_with_selection()` not working correctly
+2. **Selection Visualization**: Selected points not being highlighted
+3. **Canvas Operations**: Matplotlib canvas refresh not triggering
+4. **Plot Data Processing**: Selection mask not being applied to plot data
 
-## Implementation Plan
+### Debug Evidence
+- ✅ Debug logs show: "GUI received selection changed signal"
+- ✅ Debug logs show: "Qt Adapter _on_selection_changed_adapter called"
+- ❌ No visual changes in plot appearance
+- ❌ No canvas redraw operations visible in logs
 
-### Phase 1: Debug Current System
-1. **Isolate Signal Issue**: Create minimal test case
-2. **Verify Qt Connections**: Test Qt signal/slot system
-3. **Fix Root Cause**: Address the specific signal connection problem
-4. **Validate Solution**: Ensure signals work end-to-end
+## Design Principles
 
-### Phase 2: Optimize Design
-1. **Evaluate Options**: Test different signal approaches
-2. **Choose Strategy**: Select best approach for our needs
-3. **Implement Changes**: Refactor to chosen approach
-4. **Document Decision**: Record rationale and trade-offs
+### 1. Clean Architecture Compliance
+- **Principle**: Maintain strict separation between core and GUI layers
+- **Implementation**: Core models never import GUI-specific code
+- **Benefits**: Enables multiple GUI frameworks, testable core logic
 
-### Phase 3: Future Enhancements
-1. **Add Tkinter Support**: Implement alternative GUI
-2. **Performance Optimization**: Optimize signal performance
-3. **Advanced Features**: Add complex signal patterns
+### 2. Signal-Based Communication
+- **Principle**: Use signals for all inter-component communication
+- **Implementation**: SignalInterface for core, Qt signals for GUI
+- **Benefits**: Loose coupling, reactive programming, easy testing
+
+### 3. Adapter Pattern
+- **Principle**: Use adapters to bridge core and GUI layers
+- **Implementation**: QtPulsarModelAdapter, QtSignalAdapter
+- **Benefits**: Clean separation, easy to add new GUI frameworks
+
+### 4. Visual Reactivity
+- **Principle**: UI automatically updates based on model state changes
+- **Implementation**: Model changes trigger signals that update GUI
+- **Benefits**: Consistent state, real-time feedback, reduced manual updates
+
+## Implementation Strategy
+
+### Phase 1: Core Signal System
+1. **SignalInterface**: Define generic signal operations
+2. **Core Model Signals**: Implement signal emission in core models
+3. **Signal Adapters**: Create GUI-specific signal implementations
+4. **Signal Routing**: Connect signals through adapter layers
+
+### Phase 2: Visual Update System
+1. **Visual Reactivity**: Implement reactive visual updates
+2. **Selection Visualization**: Add visual feedback for selections
+3. **Plot Updates**: Implement automatic plot refresh
+4. **Canvas Operations**: Handle matplotlib canvas updates
+
+### Phase 3: Multi-GUI Support
+1. **Tkinter Adapters**: Create Tkinter-specific adapters
+2. **Web Adapters**: Create web-based adapters
+3. **Mobile Adapters**: Create mobile-specific adapters
+4. **CLI Adapters**: Create command-line adapters
+
+### Phase 4: Advanced Features
+1. **Performance Optimization**: Optimize signal performance
+2. **Advanced Visualizations**: Add complex plotting features
+3. **Plugin System**: Enable third-party extensions
 4. **Testing Framework**: Comprehensive signal testing
 
 ## Conclusion
 
-The current Pylk signal system is over-engineered for the current needs but provides a solid foundation for future multi-GUI support. The immediate priority is to debug and fix the signal chain, then optimize the design based on actual requirements rather than theoretical benefits.
+The Pylk signal system is designed with clean architecture principles to enable multi-GUI support while maintaining GUI-agnostic core logic. The multi-layer signal abstraction provides the foundation for future GUI frameworks while ensuring loose coupling and testability.
 
-The key insight is that **abstraction is valuable but not at the cost of functionality**. We need to find the right balance between clean architecture and working code.
+The key design principle is that **abstraction enables flexibility without sacrificing functionality**. The signal system provides a robust foundation for reactive programming and clean separation of concerns, enabling both current Qt implementation and future GUI frameworks.
+
+The architecture balances complexity with maintainability, providing a scalable solution for pulsar timing analysis applications across multiple platforms and interfaces.
