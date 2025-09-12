@@ -25,7 +25,7 @@ constraints: [No code implementation, General tasks only, Human approval for com
 4. **Perform requested operations** (read files, search, analyze)
 5. **Provide results** with clear explanations
 6. **Call workflow manager** - Handle role completion and handoff
-7. **Hand control back to human**
+7. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
@@ -34,14 +34,14 @@ constraints: [No code implementation, General tasks only, Human approval for com
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Assistant"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] Task completed as requested
 - [ ] Results clearly presented
 - [ ] Relevant information gathered
-- [ ] Human has what they need to proceed
-- [ ] Control handed back to human
+- [ ] Workflow manager called for handoff
+- [ ] Handed to Workflow Manager for transition
 
 ## Common Tasks
 

@@ -25,17 +25,17 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 4. **Create amendment** following template format
 5. **Extract patterns** for future reference
 6. **Update blackboard** with lessons learned
-7. **Call workflow manager** - Handle role completion and handoff to human
-8. **Hand control back to human**
+7. **Call workflow manager** - Handle role completion and handoff
+8. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **End of role**: Call workflow manager to handle role completion and handoff
 - **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Postmortem Writer"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to create postmortem files. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -46,7 +46,7 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 - [ ] Solution documented with specific changes
 - [ ] Patterns extracted for future reference
 - [ ] Blackboard updated with lessons learned
-- [ ] Hand control back to human
+- [ ] Handed to Workflow Manager for transition
 
 ## Input Requirements
 - **Failure description** with symptoms and impact

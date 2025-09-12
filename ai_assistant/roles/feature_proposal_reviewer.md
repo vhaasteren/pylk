@@ -26,18 +26,18 @@ constraints: [No code implementation, Review only, Human approval required for R
 6. **Decision point**:
    - **Missing RAG context**: Request human to provide RAG context
    - **Incomplete proposal**: Back to Feature Proposal Writer
-   - **Complete proposal**: Hand control back to human
+   - **Complete proposal**: Hand to Workflow Manager
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
 - **End of role**: Call workflow manager to determine next role based on review findings
 - **Frequency**: Minimal (only start and end calls required)
-- **Multiple transitions**: Can transition to human OR feature_proposal_writer based on findings
+- **Multiple transitions**: Can transition to workflow_manager OR feature_proposal_writer based on findings
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Feature Proposal Reviewer"
 - **When handing back to Feature Proposal Writer**: Explicitly state "Handing back to Feature Proposal Writer"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] All required information present in proposal

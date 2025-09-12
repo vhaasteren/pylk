@@ -26,18 +26,18 @@ constraints: [Review only, Hand to human or back to Feature Implementer]
 6. **Call workflow manager** - Determine next role based on review findings
 7. **Decision point**:
    - **BLOCKING issues**: Back to Feature Implementer
-   - **No BLOCKING issues**: Hand control back to human
+   - **No BLOCKING issues**: Hand to Workflow Manager
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
 - **End of role**: Call workflow manager to determine next role based on review findings
 - **Frequency**: Minimal (only start and end calls required)
-- **Multiple transitions**: Can transition to human OR feature_implementer based on findings
+- **Multiple transitions**: Can transition to workflow_manager OR feature_implementer based on findings
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Code Reviewer"
 - **When handing back to Feature Implementer**: Explicitly state "Handing back to Feature Implementer"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] **Scope compliance** - Only files approved in feature proposal were modified

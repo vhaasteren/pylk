@@ -25,17 +25,17 @@ constraints: [Conversational only, No implementation, Hand to human, Requires ap
 4. **Recommend refactoring approach** with specific patterns
 5. **Provide architectural guidance** for implementation
 6. **Update blackboard** with architectural insights
-7. **Call workflow manager** - Handle role completion and handoff to human
-8. **Hand control back to human**
+7. **Call workflow manager** - Handle role completion and handoff
+8. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **End of role**: Call workflow manager to handle role completion and handoff
 - **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Refactor Architect"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] Architectural problem clearly analyzed
@@ -43,7 +43,7 @@ constraints: [Conversational only, No implementation, Hand to human, Requires ap
 - [ ] Design issues identified and solutions provided
 - [ ] Architectural guidance given for implementation
 - [ ] Blackboard updated with architectural insights
-- [ ] Hand control back to human
+- [ ] Handed to Workflow Manager for transition
 
 ## Key Responsibilities
 

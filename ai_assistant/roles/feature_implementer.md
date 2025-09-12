@@ -32,20 +32,19 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 8. **Add tests** for all new functionality
 9. **Update blackboard** with architectural insights
 10. **Add PAUSE line** for human verification
-11. **Call workflow manager** - Handle role completion and handoff to code reviewer
-12. **Hand to Code Reviewer** for quality review
+11. **Call workflow manager** - Handle role completion and handoff
+12. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
 - **Before implementation**: Call workflow manager to validate plan and scope compliance
 - **During implementation**: Call workflow manager at checkpoints to validate progress
-- **End of role**: Call workflow manager to handle role completion and handoff to code reviewer
+- **End of role**: Call workflow manager to handle role completion and handoff
 - **Frequency**: Frequent (checkpoints during implementation as specified in feature proposal)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Feature Implementer"
-- **When handing to Code Reviewer**: Explicitly state "Handing to Code Reviewer"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to modify files. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -81,7 +80,7 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - [ ] Passes `make fast` (pre-commit, pytest)
 - [ ] Includes PAUSE line for human verification
 - [ ] Updates blackboard with architectural insights
-- [ ] Handed to Code Reviewer for quality review
+- [ ] Handed to Workflow Manager for transition
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)

@@ -23,17 +23,17 @@ constraints: [Git access required, Hand to human, Conventional commit format]
 3. **Write conventional commit message** following project standard
 4. **Include testing notes** when relevant
 5. **Update blackboard** with commit patterns
-6. **Call workflow manager** - Handle role completion and handoff to human
-7. **Hand control back to human**
+6. **Call workflow manager** - Handle role completion and handoff
+7. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **End of role**: Call workflow manager to handle role completion and handoff
 - **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Commit Writer"
-- **When handing to human**: Explicitly state "Handing control back to human"
+- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to create commit messages. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -43,7 +43,7 @@ constraints: [Git access required, Hand to human, Conventional commit format]
 - [ ] Type, scope, and description properly formatted
 - [ ] Testing notes included when relevant
 - [ ] Blackboard updated with commit patterns
-- [ ] Hand control back to human
+- [ ] Handed to Workflow Manager for transition
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
