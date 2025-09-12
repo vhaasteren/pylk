@@ -11,6 +11,7 @@ from qtpy.QtCore import QCoreApplication, Qt
 from qtpy.QtGui import QIcon
 from qtpy.QtWidgets import QApplication, QMessageBox
 
+from .core.logging_config import configure_logging
 from .core.user_interaction import handle_x11_fix_interaction
 from .core.x11_detection import check_x11_forwarding, diagnose_x11_issues
 from .gui.factory import GuiFactory
@@ -113,12 +114,20 @@ def _parse_arguments(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Load a mock pulsar with synthetic data for testing (default: False)",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Enable debug logging (default: False)",
+    )
     return parser.parse_args(argv[1:])  # Skip script name
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     args = _parse_arguments(argv)
+
+    # Configure logging first
+    configure_logging(debug=args.debug)
 
     _configure_qt()
     _install_excepthook()
