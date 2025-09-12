@@ -18,8 +18,11 @@ from qtpy.QtWidgets import (
 )
 
 from .controllers.project import ProjectController
+from .core.logging_config import get_logger
 from .gui.qt.widgets.plk_view import PlkView
 from .models.pulsar import PulsarModel
+
+logger = get_logger(__name__)
 
 
 class CentralPlaceholder(QWidget):
@@ -255,28 +258,32 @@ class MainWindow(QMainWindow):
 
     def _on_keyboard_shortcuts(self) -> None:
         """Display keyboard shortcuts help in the terminal."""
-        print("DEBUG: Help menu clicked!")
-        print("\n" + "=" * 60)
-        print("PYLK KEYBOARD SHORTCUTS")
-        print("=" * 60)
-        print()
-        print("TOA Selection and Interaction:")
-        print("  r  - Reset selection and plot")
-        print("  u  - Unselect all TOAs")
-        print("  k  - Rescale axes")
-        print("  h  - Show this help")
-        print()
-        print("Mouse Actions:")
-        print("  Left click     - Select/deselect individual TOAs")
-        print("  Right click    - Delete selected TOAs")
-        print("  Click and drag - Select area (rectangular selection)")
-        print()
-        print("Visual Feedback:")
-        print("  Blue points    - Unselected TOAs")
-        print("  Orange points  - Selected TOAs")
-        print("  Gray rectangle - Selection area during drag")
-        print()
-        print("=" * 60)
+        logger.debug("Help menu clicked!")
+
+        help_text = """
+        ============================================================
+        PYLK KEYBOARD SHORTCUTS
+        ============================================================
+
+        TOA Selection and Interaction:
+          r  - Reset selection and plot
+          u  - Unselect all TOAs
+          k  - Rescale axes
+          h  - Show this help
+
+        Mouse Actions:
+          Left click     - Select/deselect individual TOAs
+          Right click    - Delete selected TOAs
+          Click and drag - Select area (rectangular selection)
+
+        Visual Feedback:
+          Blue points    - Unselected TOAs
+          Orange points  - Selected TOAs
+          Gray rectangle - Selection area during drag
+
+        ============================================================
+        """
+        logger.info(help_text)
 
     def _toggle_left_dock(self, checked: bool) -> None:
         self.left_dock.setVisible(checked)
