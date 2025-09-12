@@ -14,6 +14,7 @@ This project provides a complete development environment for PINT GUI developmen
 ## Documentation
 
 - **[docs/](./docs/)** - Project documentation and notes
+- **[docs/logging.md](./docs/logging.md)** - Comprehensive logging system documentation
 - **[ai_assistant/](./ai_assistant/)** - AI assistant system documentation
 - **[CHANGELOG.md](./CHANGELOG.md)** - Project changelog
 

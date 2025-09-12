@@ -6,6 +6,7 @@ This directory contains comprehensive documentation for the PINT GUI development
 
 ### Core Documentation
 - **[project-notes.md](./project-notes.md)** - Central project notes, TODOs, and status tracking
+- **[logging.md](./logging.md)** - Comprehensive logging system documentation
 - **[README.md](./README.md)** - This file, documentation index
 
 ### Planned Documentation
