@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import tempfile
 from typing import Any
@@ -22,23 +21,24 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from pylk.core.logging_config import get_logger
 from pylk.core.models.pulsar import PulsarModel
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class PlkView(QWidget):
     """Matplotlib-based view for displaying pulsar data plots using Qt adapters."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        print("DEBUG: PlkView.__init__ called")
+        logger.debug("PlkView.__init__ called")
         super().__init__(parent)
         self._model: PulsarModel | None = None
-        print("DEBUG: Setting up UI")
+        logger.debug("Setting up UI")
         self._setup_ui()
-        print("DEBUG: Setting up interaction")
+        logger.debug("Setting up interaction")
         self._setup_interaction()
-        print("DEBUG: PlkView.__init__ completed")
+        logger.debug("PlkView.__init__ completed")
 
     def _setup_ui(self) -> None:
         """Set up the UI components."""
@@ -75,7 +75,7 @@ class PlkView(QWidget):
 
     def _setup_interaction(self) -> None:
         """Set up matplotlib event handlers for interaction."""
-        print("DEBUG: _setup_interaction called")
+        logger.debug("_setup_interaction called")
         # Constants from reference implementation
         self._click_dist = 0.0005  # Distance threshold for point selection
 
@@ -85,13 +85,13 @@ class PlkView(QWidget):
         self._is_dragging = False
 
         # Connect matplotlib events
-        print("DEBUG: Connecting matplotlib events")
+        logger.debug("Connecting matplotlib events")
         self._canvas.mpl_connect("button_press_event", self._on_click)
         self._canvas.mpl_connect("button_release_event", self._on_release)
         self._canvas.mpl_connect("motion_notify_event", self._on_motion)
         self._canvas.mpl_connect("key_press_event", self._on_key_press)
         self._canvas.mpl_connect("scroll_event", self._on_scroll)
-        print("DEBUG: Matplotlib events connected")
+        logger.debug("Matplotlib events connected")
 
         # Enable zoom and pan functionality
         from matplotlib.widgets import Cursor
@@ -106,7 +106,7 @@ class PlkView(QWidget):
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        print("DEBUG: _setup_interaction completed")
+        logger.debug("_setup_interaction completed")
 
     def showEvent(self, event: QEvent) -> None:
         """Ensure proper sizing when the widget is shown."""
@@ -154,43 +154,43 @@ class PlkView(QWidget):
             except (AttributeError, TypeError):
                 pass
 
-        print(f"DEBUG: set_model called with model: {model is not None}")
+        logger.debug(f"set_model called with model: {model is not None}")
         self._model = model
 
         if self._model and hasattr(self._model, "residualsChanged"):
-            print("DEBUG: Connecting to residualsChanged signal")
+            logger.debug("Connecting to residualsChanged signal")
             self._model.residualsChanged.connect(self.on_residuals_changed)
 
         if self._model and hasattr(self._model, "selectionChanged"):
-            print("DEBUG: Connecting to selectionChanged signal")
+            logger.debug("Connecting to selectionChanged signal")
             self._model.selectionChanged.connect(self._on_selection_changed)
-            print("DEBUG: selectionChanged signal connected successfully")
+            logger.debug("selectionChanged signal connected successfully")
         else:
-            print("DEBUG: No selectionChanged signal available on model")
+            logger.debug("No selectionChanged signal available on model")
 
         # If model already has residuals data, plot it immediately
         if self._model and (
             hasattr(self._model, "residuals")
             and getattr(self._model, "residuals", None) is not None
         ):
-            print("DEBUG: set_model - model has residuals, plotting immediately")
+            logger.debug("set_model - model has residuals, plotting immediately")
             self._plot_current_residuals()
         else:
-            print("DEBUG: set_model - model has no residuals yet")
+            logger.debug("set_model - model has no residuals yet")
 
     def _plot_current_residuals(self) -> None:
         """Plot current residuals from the connected model."""
-        print("DEBUG: _plot_current_residuals called")
+        logger.debug("_plot_current_residuals called")
         if (
             not self._model
             or not hasattr(self._model, "residuals")
             or self._model.residuals is None
         ):
-            print("DEBUG: _plot_current_residuals - model/residuals not available")
+            logger.debug("_plot_current_residuals - model/residuals not available")
             return
 
         try:
-            print("DEBUG: _plot_current_residuals - extracting data")
+            logger.debug("_plot_current_residuals - extracting data")
             # Extract data from the model's residuals and TOAs
             mjd = self._model.toas.get_mjds().value
             res_us = self._model.residuals.time_resids.to("us").value
@@ -198,18 +198,18 @@ class PlkView(QWidget):
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
 
-            print(
-                f"DEBUG: _plot_current_residuals - data extracted: mjd={len(mjd)}, res={len(res_us)}, err={len(err_us)}"
+            logger.debug(
+                f"_plot_current_residuals - data extracted: mjd={len(mjd)}, res={len(res_us)}, err={len(err_us)}"
             )
 
             payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
 
             # Use the existing plotting method
-            print("DEBUG: _plot_current_residuals - calling on_residuals_changed")
+            logger.debug("_plot_current_residuals - calling on_residuals_changed")
             self.on_residuals_changed(payload)
 
         except Exception as e:
-            print(f"DEBUG: _plot_current_residuals - exception: {e}")
+            logger.debug(f"_plot_current_residuals - exception: {e}")
             logger.error(f"Failed to plot current residuals: {e}", exc_info=True)
             self._show_error_plot(str(e))
 
@@ -220,9 +220,9 @@ class PlkView(QWidget):
         Args:
             payload: Dictionary with keys: mjd, res, err, rms_us, n
         """
-        print(f"DEBUG: on_residuals_changed called with payload: {payload is not None}")
+        logger.debug(f"on_residuals_changed called with payload: {payload is not None}")
         if not payload or not isinstance(payload, dict):
-            print("DEBUG: on_residuals_changed - invalid payload, clearing plot")
+            logger.debug("on_residuals_changed - invalid payload, clearing plot")
             self._clear_plot()
             return
 
@@ -259,12 +259,12 @@ class PlkView(QWidget):
 
             # Store residuals data for selection updates
             self._current_residuals = payload
-            print(
-                f"DEBUG: on_residuals_changed - stored residuals data with keys: {list(payload.keys())}"
+            logger.debug(
+                f"on_residuals_changed - stored residuals data with keys: {list(payload.keys())}"
             )
 
             # Preserve zoom limits only if there's meaningful data plotted
-            print("DEBUG: on_residuals_changed - checking for existing data")
+            logger.debug("on_residuals_changed - checking for existing data")
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
             has_existing_data = len(self._ax.get_lines()) > 0 or len(self._ax.collections) > 0
@@ -272,16 +272,16 @@ class PlkView(QWidget):
             has_meaningful_zoom = has_existing_data and not (
                 xlim == (0.0, 1.0) and ylim == (0.0, 1.0)
             )
-            print(
-                f"DEBUG: Has existing data: {has_existing_data}, has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
+            logger.debug(
+                f"Has existing data: {has_existing_data}, has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
             )
 
             # Clear previous plot
-            print("DEBUG: on_residuals_changed - clearing plot and plotting data")
+            logger.debug("on_residuals_changed - clearing plot and plotting data")
             self._ax.clear()
 
             # Plot with error bars using consistent colors
-            print(f"DEBUG: on_residuals_changed - plotting {len(mjd)} points")
+            logger.debug(f"on_residuals_changed - plotting {len(mjd)} points")
             self._ax.errorbar(
                 mjd,
                 res,
@@ -305,12 +305,12 @@ class PlkView(QWidget):
 
             # Restore zoom limits only if there was meaningful zoom
             if has_meaningful_zoom:
-                print("DEBUG: on_residuals_changed - restoring zoom limits")
+                logger.debug("on_residuals_changed - restoring zoom limits")
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
-                print(f"DEBUG: Restored limits - x: {xlim}, y: {ylim}")
+                logger.debug(f"Restored limits - x: {xlim}, y: {ylim}")
             else:
-                print("DEBUG: on_residuals_changed - using auto-scaling for initial plot")
+                logger.debug("on_residuals_changed - using auto-scaling for initial plot")
 
             # Refresh the canvas
             self._canvas.draw()
@@ -331,12 +331,12 @@ class PlkView(QWidget):
         Args:
             selected_mask: Boolean array indicating which TOAs are selected
         """
-        print("=" * 80)
-        print("DEBUG: SIGNAL RECEPTION - _on_selection_changed called")
-        print(
-            f"DEBUG: Selected TOAs: {np.sum(selected_mask) if isinstance(selected_mask, np.ndarray) else 'non-array'}"
+        logger.debug("=" * 80)
+        logger.debug("SIGNAL RECEPTION - _on_selection_changed called")
+        logger.debug(
+            f"Selected TOAs: {np.sum(selected_mask) if isinstance(selected_mask, np.ndarray) else 'non-array'}"
         )
-        print(f"DEBUG: Selection mask type: {type(selected_mask)}")
+        logger.debug(f"Selection mask type: {type(selected_mask)}")
 
         # Debug visual pipeline
         self._debug_visual_pipeline()
@@ -346,36 +346,36 @@ class PlkView(QWidget):
             self._debug_selection_rendering(selected_mask)
 
         if not isinstance(selected_mask, np.ndarray):
-            print(f"DEBUG: GUI - invalid selection mask type: {type(selected_mask)}")
+            logger.debug(f"GUI - invalid selection mask type: {type(selected_mask)}")
             return
 
         if not self._model:
-            print("DEBUG: GUI - no model available for selection update")
+            logger.debug("GUI - no model available for selection update")
             return
 
         # Get current residuals data from model
-        print("DEBUG: SIGNAL RECEPTION - Getting residuals data")
+        logger.debug("SIGNAL RECEPTION - Getting residuals data")
         if (
             not self._model
             or not hasattr(self._model, "residuals")
             or self._model.residuals is None
         ):
-            print("DEBUG: GUI - no model or residuals available for selection update")
+            logger.debug("GUI - no model or residuals available for selection update")
             return
 
         # Get fresh residuals data from model
         residuals = self._model.compute_prefit_residuals()
-        print(f"DEBUG: Residuals type: {type(residuals)}")
+        logger.debug(f"Residuals type: {type(residuals)}")
 
         if not residuals or not isinstance(residuals, dict):
-            print("DEBUG: GUI - no residuals data available for selection update")
+            logger.debug("GUI - no residuals data available for selection update")
             return
 
-        print("DEBUG: SIGNAL RECEPTION - Calling _update_plot_with_selection")
+        logger.debug("SIGNAL RECEPTION - Calling _update_plot_with_selection")
         # Update the plot with selection
         self._update_plot_with_selection(selected_mask, residuals)
-        print("DEBUG: SIGNAL RECEPTION - _update_plot_with_selection completed")
-        print("=" * 80)
+        logger.debug("SIGNAL RECEPTION - _update_plot_with_selection completed")
+        logger.debug("=" * 80)
 
     def _clear_plot(self) -> None:
         """Clear the current plot."""
@@ -438,29 +438,29 @@ class PlkView(QWidget):
 
     def _on_click(self, event) -> None:
         """Handle mouse click events."""
-        print(
-            f"DEBUG: Click event - button={event.button}, inaxes={event.inaxes}, model_available={self._model is not None}"
+        logger.debug(
+            f"Click event - button={event.button}, inaxes={event.inaxes}, model_available={self._model is not None}"
         )
 
         if not self._model:
-            print("DEBUG: No model available, returning")
+            logger.debug("No model available, returning")
             return
 
         if event.inaxes != self._ax:
-            print("DEBUG: Click not in axes, returning")
+            logger.debug("Click not in axes, returning")
             return
 
         if event.button == 1:  # Left click
-            print(f"DEBUG: Left click at ({event.xdata}, {event.ydata})")
+            logger.debug(f"Left click at ({event.xdata}, {event.ydata})")
             # Ensure the widget and canvas have focus for keyboard events
-            print(f"DEBUG: Before setFocus - focus: {self.hasFocus()}")
+            logger.debug(f"Before setFocus - focus: {self.hasFocus()}")
             self.setFocus()
             self.setFocusToCanvas()
-            print(f"DEBUG: After setFocus - focus: {self.hasFocus()}")
+            logger.debug(f"After setFocus - focus: {self.hasFocus()}")
             self._drag_start = (event.xdata, event.ydata)
             self._is_dragging = False
         elif event.button == 3:  # Right click
-            print(f"DEBUG: Right click at ({event.xdata}, {event.ydata})")
+            logger.debug(f"Right click at ({event.xdata}, {event.ydata})")
             # Ensure the widget and canvas have focus for keyboard events
             self.setFocus()
             self.setFocusToCanvas()
@@ -472,12 +472,12 @@ class PlkView(QWidget):
                 # Find which TOA was clicked on
                 index = self._coord_to_point(event.xdata, event.ydata)
                 if index is not None:
-                    print(f"DEBUG: Deleting TOA at index {index}")
+                    logger.debug(f"Deleting TOA at index {index}")
                     self._model.delete_toa(index)
                 else:
-                    print("DEBUG: Right-click not on a TOA, nothing to delete")
+                    logger.debug("Right-click not on a TOA, nothing to delete")
             else:
-                print("DEBUG: No model or delete method available")
+                logger.debug("No model or delete method available")
 
     def _on_release(self, event) -> None:
         """Handle mouse release events."""
@@ -492,8 +492,8 @@ class PlkView(QWidget):
             return
 
         if event.button == 1:  # Left click
-            print(
-                f"DEBUG: Release - is_dragging={self._is_dragging}, drag_start={self._drag_start}"
+            logger.debug(
+                f"Release - is_dragging={self._is_dragging}, drag_start={self._drag_start}"
             )
             if self._is_dragging and self._drag_start:
                 # Area selection - only if we actually dragged a reasonable distance
@@ -502,7 +502,7 @@ class PlkView(QWidget):
                     + (event.ydata - self._drag_start[1]) ** 2
                 ) ** 0.5
                 if drag_distance > 5:  # Minimum drag distance in pixels
-                    print("DEBUG: Area selection")
+                    logger.debug("Area selection")
                     x_min, x_max = min(self._drag_start[0], event.xdata), max(
                         self._drag_start[0], event.xdata
                     )
@@ -513,18 +513,18 @@ class PlkView(QWidget):
                     self._clear_selection_rectangle()
                 else:
                     # Treat as single point selection
-                    print("DEBUG: Small drag treated as single point selection")
+                    logger.debug("Small drag treated as single point selection")
                     index = self._coord_to_point(event.xdata, event.ydata)
                     if index is not None:
                         self._model.toggle_selection(index)
             elif self._drag_start:
                 # Single point selection
-                print("DEBUG: Single point selection")
+                logger.debug("Single point selection")
                 index = self._coord_to_point(event.xdata, event.ydata)
                 if index is not None:
                     self._model.toggle_selection(index)
             else:
-                print("DEBUG: No drag_start, no selection")
+                logger.debug("No drag_start, no selection")
 
             self._drag_start = None
             self._is_dragging = False
@@ -543,7 +543,7 @@ class PlkView(QWidget):
                 (event.xdata - self._drag_start[0]) ** 2 + (event.ydata - self._drag_start[1]) ** 2
             ) ** 0.5
             if drag_distance > 5:  # Minimum drag distance in pixels
-                print(f"DEBUG: Motion - setting is_dragging=True, drag_start={self._drag_start}")
+                logger.debug(f"Motion - setting is_dragging=True, drag_start={self._drag_start}")
                 self._is_dragging = True
                 # Draw selection rectangle
                 self._draw_selection_rectangle(
@@ -552,32 +552,32 @@ class PlkView(QWidget):
 
     def _on_key_press(self, event) -> None:
         """Handle matplotlib keyboard events - delegate to Qt handler."""
-        print(
-            f"DEBUG: Matplotlib _on_key_press called - key='{event.key}', inaxes={event.inaxes}, model_available={self._model is not None}, focus={self.hasFocus()}"
+        logger.debug(
+            f"Matplotlib _on_key_press called - key='{event.key}', inaxes={event.inaxes}, model_available={self._model is not None}, focus={self.hasFocus()}"
         )
-        print(
-            f"DEBUG: Matplotlib _on_key_press - event type: {type(event)}, event name: {event.name if hasattr(event, 'name') else 'no name'}"
+        logger.debug(
+            f"Matplotlib _on_key_press - event type: {type(event)}, event name: {event.name if hasattr(event, 'name') else 'no name'}"
         )
 
         # Convert matplotlib event to Qt event and delegate to Qt handler
         qt_key = self._map_matplotlib_key_to_qt(event.key)
         if qt_key is not None:
-            print(
-                f"DEBUG: Matplotlib key '{event.key}' mapped to Qt key {qt_key}, delegating to Qt handler"
+            logger.debug(
+                f"Matplotlib key '{event.key}' mapped to Qt key {qt_key}, delegating to Qt handler"
             )
             from qtpy.QtGui import QKeyEvent
 
             qt_event = QKeyEvent(QKeyEvent.KeyPress, qt_key, Qt.KeyboardModifier.NoModifier)
             self.keyPressEvent(qt_event)
         else:
-            print(f"DEBUG: Matplotlib key '{event.key}' not mapped, ignoring")
+            logger.debug(f"Matplotlib key '{event.key}' not mapped, ignoring")
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Handle Qt key press events (like Qtip does)."""
-        print(f"DEBUG: Qt keyPressEvent called - key={event.key()}, text='{event.text()}'")
+        logger.debug(f"Qt keyPressEvent called - key={event.key()}, text='{event.text()}'")
 
         if not self._model:
-            print("DEBUG: Qt keyPressEvent - no model, passing to parent")
+            logger.debug("Qt keyPressEvent - no model, passing to parent")
             # Call parent widget's keyPressEvent, not super()
             if self.parent() and hasattr(self.parent(), "keyPressEvent"):
                 self.parent().keyPressEvent(event)
@@ -588,29 +588,29 @@ class PlkView(QWidget):
         key = event.key()
 
         if key == Qt.Key.Key_H:
-            print("DEBUG: Qt Help key pressed")
+            logger.debug("Qt Help key pressed")
             self._show_help()
         elif key == Qt.Key.Key_K:
-            print("DEBUG: Qt Rescale key pressed")
+            logger.debug("Qt Rescale key pressed")
             self._rescale_plot()
         elif key == Qt.Key.Key_R:
-            print("DEBUG: Qt Reset key pressed")
+            logger.debug("Qt Reset key pressed")
             self._reset_selection()
         elif key == Qt.Key.Key_U:
-            print("DEBUG: Qt Unselect key pressed")
+            logger.debug("Qt Unselect key pressed")
             self._unselect_all()
         elif key == Qt.Key.Key_Plus or key == Qt.Key.Key_Equal:
-            print("DEBUG: Qt Zoom in key pressed")
+            logger.debug("Qt Zoom in key pressed")
             self._zoom_in()
         elif key == Qt.Key.Key_Minus:
-            print("DEBUG: Qt Zoom out key pressed")
+            logger.debug("Qt Zoom out key pressed")
             self._zoom_out()
         elif key == Qt.Key.Key_0:
-            print("DEBUG: Qt Reset zoom key pressed")
+            logger.debug("Qt Reset zoom key pressed")
             self._reset_zoom()
         else:
             # Pass to parent for other keys
-            print(f"DEBUG: Qt keyPressEvent - unhandled key {key}, passing to parent")
+            logger.debug(f"Qt keyPressEvent - unhandled key {key}, passing to parent")
             # Call parent widget's keyPressEvent, not super()
             if self.parent() and hasattr(self.parent(), "keyPressEvent"):
                 self.parent().keyPressEvent(event)
@@ -619,7 +619,7 @@ class PlkView(QWidget):
 
     def _show_help(self) -> None:
         """Show help dialog."""
-        print("DEBUG: _show_help called")
+        logger.debug("_show_help called")
         help_text = """
 Keyboard Shortcuts:
 - h: Show this help
@@ -641,7 +641,7 @@ Mouse Controls:
 
     def _rescale_plot(self) -> None:
         """Rescale plot axes."""
-        print("DEBUG: _rescale_plot called")
+        logger.debug("_rescale_plot called")
         if hasattr(self, "_ax") and self._ax:
             # Simply rescale the existing plot without recomputing data
             self._ax.relim()
@@ -650,7 +650,7 @@ Mouse Controls:
 
     def _reset_selection(self) -> None:
         """Reset selection and recompute residuals."""
-        print("DEBUG: _reset_selection called")
+        logger.debug("_reset_selection called")
         if self._model and hasattr(self._model, "clear_selection"):
             self._model.clear_selection()
             # Reset selection should also recompute residuals and reset zoom
@@ -666,14 +666,14 @@ Mouse Controls:
 
     def _unselect_all(self) -> None:
         """Unselect all TOAs without recomputing residuals."""
-        print("DEBUG: _unselect_all called")
+        logger.debug("_unselect_all called")
         if self._model and hasattr(self._model, "clear_selection"):
             self._model.clear_selection()
             # Unselect all should NOT recompute residuals, just clear selection
 
     def _zoom_in(self) -> None:
         """Zoom in on the plot."""
-        print("DEBUG: _zoom_in called")
+        logger.debug("_zoom_in called")
         if self._ax:
             # Get current limits
             xlim = self._ax.get_xlim()
@@ -691,7 +691,7 @@ Mouse Controls:
 
     def _zoom_out(self) -> None:
         """Zoom out on the plot."""
-        print("DEBUG: _zoom_out called")
+        logger.debug("_zoom_out called")
         if self._ax:
             # Get current limits
             xlim = self._ax.get_xlim()
@@ -709,7 +709,7 @@ Mouse Controls:
 
     def _reset_zoom(self) -> None:
         """Reset zoom to show all data."""
-        print("DEBUG: _reset_zoom called")
+        logger.debug("_reset_zoom called")
         if self._ax:
             self._ax.relim()
             self._ax.autoscale()
@@ -720,7 +720,7 @@ Mouse Controls:
         if not event.inaxes:
             return
 
-        print(f"DEBUG: Scroll event - step: {event.step}")
+        logger.debug(f"Scroll event - step: {event.step}")
 
         if event.step > 0:
             # Scroll up - zoom in
@@ -750,15 +750,15 @@ Mouse Controls:
     def _coord_to_point(self, x: float, y: float) -> int | None:
         """Convert click coordinates to TOA index."""
         if not self._model:
-            print(f"DEBUG: _coord_to_point - model not available: {self._model is None}")
+            logger.debug(f"_coord_to_point - model not available: {self._model is None}")
             return None
 
         try:
-            print(
-                f"DEBUG: _coord_to_point - model has toas: {hasattr(self._model, 'toas')}, residuals: {hasattr(self._model, 'residuals')}"
+            logger.debug(
+                f"_coord_to_point - model has toas: {hasattr(self._model, 'toas')}, residuals: {hasattr(self._model, 'residuals')}"
             )
             if not hasattr(self._model, "toas") or not hasattr(self._model, "residuals"):
-                print("DEBUG: _coord_to_point - missing toas or residuals")
+                logger.debug("_coord_to_point - missing toas or residuals")
                 return None
 
             # Get fresh residuals data from model to ensure consistent lengths
@@ -766,21 +766,21 @@ Mouse Controls:
             if residuals and isinstance(residuals, dict):
                 mjd = residuals.get("mjd", [])
                 res_us = residuals.get("res", [])
-                print(
-                    f"DEBUG: _coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                logger.debug(
+                    f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
                 # Fallback to model data
                 mjd = self._model.toas.get_mjds().value
                 res_us = self._model.residuals.time_resids.to("us").value
-                print(
-                    f"DEBUG: _coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                logger.debug(
+                    f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
 
             # Validate data lengths match
             if len(mjd) != len(res_us):
-                print(
-                    f"DEBUG: ERROR - _coord_to_point data length mismatch: mjd={len(mjd)}, res={len(res_us)}"
+                logger.debug(
+                    f"ERROR - _coord_to_point data length mismatch: mjd={len(mjd)}, res={len(res_us)}"
                 )
                 return None
 
@@ -842,81 +842,81 @@ Mouse Controls:
 
     def _update_plot_with_selection(self, selected_mask: np.ndarray, residuals: dict) -> None:
         """Update the plot to show selected/unselected TOAs with different colors."""
-        print("=" * 80)
-        print("DEBUG: VISUAL UPDATE PIPELINE - Starting _update_plot_with_selection")
-        print(
-            f"DEBUG: Selected TOAs: {np.sum(selected_mask)}/{len(selected_mask) if selected_mask is not None else 'None'}"
+        logger.debug("=" * 80)
+        logger.debug("VISUAL UPDATE PIPELINE - Starting _update_plot_with_selection")
+        logger.debug(
+            f"Selected TOAs: {np.sum(selected_mask)}/{len(selected_mask) if selected_mask is not None else 'None'}"
         )
-        print(f"DEBUG: Residuals keys: {list(residuals.keys()) if residuals else 'None'}")
-        print(f"DEBUG: Model available: {self._model is not None}")
-        print(f"DEBUG: Canvas state: {self._canvas is not None}")
-        print(f"DEBUG: Axes state: {self._ax is not None}")
+        logger.debug(f"Residuals keys: {list(residuals.keys()) if residuals else 'None'}")
+        logger.debug(f"Model available: {self._model is not None}")
+        logger.debug(f"Canvas state: {self._canvas is not None}")
+        logger.debug(f"Axes state: {self._ax is not None}")
 
         # Debug plot state before update
         self._debug_plot_state("BEFORE UPDATE")
 
         if not self._model:
-            print("DEBUG: _update_plot_with_selection - no model available")
+            logger.debug("_update_plot_with_selection - no model available")
             return
 
         try:
-            print("DEBUG: VISUAL UPDATE PIPELINE - Checking zoom limits")
+            logger.debug("VISUAL UPDATE PIPELINE - Checking zoom limits")
             # Preserve current zoom limits before clearing
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
             # Only preserve zoom if the limits are not the default (0,1) range
             has_meaningful_zoom = not (xlim == (0.0, 1.0) and ylim == (0.0, 1.0))
-            print(
-                f"DEBUG: Has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
+            logger.debug(
+                f"Has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
             )
 
-            print("DEBUG: VISUAL UPDATE PIPELINE - Clearing plot")
+            logger.debug("VISUAL UPDATE PIPELINE - Clearing plot")
             # Clear the current plot
             self._ax.clear()
-            print("DEBUG: VISUAL UPDATE PIPELINE - Plot cleared successfully")
+            logger.debug("VISUAL UPDATE PIPELINE - Plot cleared successfully")
 
             # Get the data from residuals dict
-            print("DEBUG: VISUAL UPDATE PIPELINE - Extracting data from residuals")
+            logger.debug("VISUAL UPDATE PIPELINE - Extracting data from residuals")
             mjd = residuals.get("mjd", [])
             res_us = residuals.get("res", [])
             err = residuals.get("err", [])
-            print(
-                f"DEBUG: Data extracted - MJD: {len(mjd)}, Residuals: {len(res_us)}, Errors: {len(err)}"
+            logger.debug(
+                f"Data extracted - MJD: {len(mjd)}, Residuals: {len(res_us)}, Errors: {len(err)}"
             )
 
             if len(mjd) == 0 or len(res_us) == 0:
-                print("DEBUG: _update_plot_with_selection - no data available")
+                logger.debug("_update_plot_with_selection - no data available")
                 return
 
             # Validate data lengths match
             if len(mjd) != len(res_us):
-                print(f"DEBUG: ERROR - MJD length ({len(mjd)}) != residuals length ({len(res_us)})")
+                logger.debug(f"ERROR - MJD length ({len(mjd)}) != residuals length ({len(res_us)})")
                 return
 
             # Validate selection mask length matches data
             if len(selected_mask) != len(mjd):
-                print(
-                    f"DEBUG: ERROR - Selection mask length ({len(selected_mask)}) != data length ({len(mjd)})"
+                logger.debug(
+                    f"ERROR - Selection mask length ({len(selected_mask)}) != data length ({len(mjd)})"
                 )
                 return
 
-            print("DEBUG: VISUAL UPDATE PIPELINE - Data validation passed")
-            print(
-                f"DEBUG: Selection mask shape: {selected_mask.shape if selected_mask is not None else 'None'}"
+            logger.debug("VISUAL UPDATE PIPELINE - Data validation passed")
+            logger.debug(
+                f"Selection mask shape: {selected_mask.shape if selected_mask is not None else 'None'}"
             )
-            print(
-                f"DEBUG: Selection mask sum: {np.sum(selected_mask) if selected_mask is not None else 'None'}"
+            logger.debug(
+                f"Selection mask sum: {np.sum(selected_mask) if selected_mask is not None else 'None'}"
             )
-            print(f"DEBUG: MJD range: {min(mjd):.2f} to {max(mjd):.2f}")
-            print(f"DEBUG: Residuals range: {min(res_us):.2f} to {max(res_us):.2f}")
+            logger.debug(f"MJD range: {min(mjd):.2f} to {max(mjd):.2f}")
+            logger.debug(f"Residuals range: {min(res_us):.2f} to {max(res_us):.2f}")
 
             # Plot unselected TOAs in blue
-            print("DEBUG: VISUAL UPDATE PIPELINE - Plotting unselected TOAs")
+            logger.debug("VISUAL UPDATE PIPELINE - Plotting unselected TOAs")
             unselected_mask = ~selected_mask
-            print(f"DEBUG: Unselected mask sum: {np.sum(unselected_mask)}")
+            logger.debug(f"Unselected mask sum: {np.sum(unselected_mask)}")
 
             if np.any(unselected_mask):
-                print(f"DEBUG: Plotting {np.sum(unselected_mask)} unselected points")
+                logger.debug(f"Plotting {np.sum(unselected_mask)} unselected points")
                 self._ax.errorbar(
                     mjd[unselected_mask],
                     res_us[unselected_mask],
@@ -928,14 +928,14 @@ Mouse Controls:
                     color="blue",
                     label=f"Unselected ({np.sum(unselected_mask)})",
                 )
-                print("DEBUG: Unselected points plotted successfully")
+                logger.debug("Unselected points plotted successfully")
             else:
-                print("DEBUG: No unselected points to plot")
+                logger.debug("No unselected points to plot")
 
             # Plot selected TOAs in orange (larger markers)
-            print("DEBUG: VISUAL UPDATE PIPELINE - Plotting selected TOAs")
+            logger.debug("VISUAL UPDATE PIPELINE - Plotting selected TOAs")
             if np.any(selected_mask):
-                print(f"DEBUG: Plotting {np.sum(selected_mask)} selected points")
+                logger.debug(f"Plotting {np.sum(selected_mask)} selected points")
                 self._ax.errorbar(
                     mjd[selected_mask],
                     res_us[selected_mask],
@@ -947,114 +947,114 @@ Mouse Controls:
                     color="orange",
                     label=f"Selected ({np.sum(selected_mask)})",
                 )
-                print("DEBUG: Selected points plotted successfully")
+                logger.debug("Selected points plotted successfully")
             else:
-                print("DEBUG: No selected points to plot")
+                logger.debug("No selected points to plot")
 
             # Set labels and title
-            print("DEBUG: VISUAL UPDATE PIPELINE - Setting plot labels and title")
+            logger.debug("VISUAL UPDATE PIPELINE - Setting plot labels and title")
             self._ax.set_xlabel("MJD")
             self._ax.set_ylabel("Residual (μs)")
             self._ax.grid(True, alpha=0.3)
             self._ax.set_title(f"TOA Residuals - {np.sum(selected_mask)}/{len(mjd)} selected")
-            print("DEBUG: Plot labels and title set successfully")
+            logger.debug("Plot labels and title set successfully")
 
             # Add legend if there are selections
             if np.any(selected_mask):
-                print("DEBUG: Adding legend for selected points")
+                logger.debug("Adding legend for selected points")
                 self._ax.legend()
-                print("DEBUG: Legend added successfully")
+                logger.debug("Legend added successfully")
 
             # Restore zoom limits only if there was meaningful zoom
             if has_meaningful_zoom:
-                print("DEBUG: VISUAL UPDATE PIPELINE - Restoring zoom limits")
+                logger.debug("VISUAL UPDATE PIPELINE - Restoring zoom limits")
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
-                print(f"DEBUG: Restored limits - x: {xlim}, y: {ylim}")
+                logger.debug(f"Restored limits - x: {xlim}, y: {ylim}")
             else:
-                print("DEBUG: VISUAL UPDATE PIPELINE - Using auto-scaling")
+                logger.debug("VISUAL UPDATE PIPELINE - Using auto-scaling")
 
             # Debug plot state before canvas draw
             self._debug_plot_state("BEFORE CANVAS DRAW")
 
             # Redraw the canvas
-            print("DEBUG: VISUAL UPDATE PIPELINE - Drawing canvas")
+            logger.debug("VISUAL UPDATE PIPELINE - Drawing canvas")
             self._debug_canvas_operations()
             self._canvas.draw()
-            print("DEBUG: VISUAL UPDATE PIPELINE - Canvas draw completed")
+            logger.debug("VISUAL UPDATE PIPELINE - Canvas draw completed")
 
             # Force canvas update
             self._canvas.flush_events()
-            print("DEBUG: VISUAL UPDATE PIPELINE - Canvas flush completed")
+            logger.debug("VISUAL UPDATE PIPELINE - Canvas flush completed")
 
             # Ensure plot is visible and updated
             self._canvas.update()
-            print("DEBUG: VISUAL UPDATE PIPELINE - Canvas update completed")
+            logger.debug("VISUAL UPDATE PIPELINE - Canvas update completed")
 
             # Debug plot state after canvas draw
             self._debug_plot_state("AFTER CANVAS DRAW")
 
-            print("DEBUG: VISUAL UPDATE PIPELINE - Update completed successfully")
-            print("=" * 80)
+            logger.debug("VISUAL UPDATE PIPELINE - Update completed successfully")
+            logger.debug("=" * 80)
 
         except Exception as e:
-            print(f"DEBUG: VISUAL UPDATE PIPELINE - ERROR: {e}")
+            logger.debug(f"VISUAL UPDATE PIPELINE - ERROR: {e}")
             logger.error(f"Failed to update plot with selection: {e}", exc_info=True)
 
     def _debug_plot_state(self, stage: str) -> None:
         """Debug utility to show current plot state."""
-        print(f"DEBUG: PLOT STATE ({stage})")
-        print(f"  - Axes exists: {self._ax is not None}")
-        print(f"  - Canvas exists: {self._canvas is not None}")
+        logger.debug(f"PLOT STATE ({stage})")
+        logger.debug(f"  - Axes exists: {self._ax is not None}")
+        logger.debug(f"  - Canvas exists: {self._canvas is not None}")
         if self._ax:
-            print(f"  - Axes title: {self._ax.get_title()}")
-            print(f"  - Axes xlabel: {self._ax.get_xlabel()}")
-            print(f"  - Axes ylabel: {self._ax.get_ylabel()}")
-            print(f"  - Axes collections: {len(self._ax.collections)}")
-            print(f"  - Axes lines: {len(self._ax.lines)}")
-            print(f"  - Axes patches: {len(self._ax.patches)}")
-            print(f"  - Axes text: {len(self._ax.texts)}")
+            logger.debug(f"  - Axes title: {self._ax.get_title()}")
+            logger.debug(f"  - Axes xlabel: {self._ax.get_xlabel()}")
+            logger.debug(f"  - Axes ylabel: {self._ax.get_ylabel()}")
+            logger.debug(f"  - Axes collections: {len(self._ax.collections)}")
+            logger.debug(f"  - Axes lines: {len(self._ax.lines)}")
+            logger.debug(f"  - Axes patches: {len(self._ax.patches)}")
+            logger.debug(f"  - Axes text: {len(self._ax.texts)}")
         if self._canvas:
-            print(f"  - Canvas figure: {self._canvas.figure is not None}")
-            print(f"  - Canvas visible: {self._canvas.isVisible()}")
-        print(f"DEBUG: PLOT STATE ({stage}) - END")
+            logger.debug(f"  - Canvas figure: {self._canvas.figure is not None}")
+            logger.debug(f"  - Canvas visible: {self._canvas.isVisible()}")
+        logger.debug(f"PLOT STATE ({stage}) - END")
 
     def _debug_visual_pipeline(self) -> None:
         """Debug utility to trace visual update pipeline."""
-        print("DEBUG: VISUAL PIPELINE TRACE")
-        print(f"  - Model available: {self._model is not None}")
-        print(f"  - Model residuals: {hasattr(self._model, 'residuals')}")
-        print(f"  - Model selected_mask: {hasattr(self._model, 'selected_mask')}")
+        logger.debug("VISUAL PIPELINE TRACE")
+        logger.debug(f"  - Model available: {self._model is not None}")
+        logger.debug(f"  - Model residuals: {hasattr(self._model, 'residuals')}")
+        logger.debug(f"  - Model selected_mask: {hasattr(self._model, 'selected_mask')}")
         if hasattr(self._model, "selected_mask") and self._model.selected_mask is not None:
-            print(f"  - Selected mask sum: {np.sum(self._model.selected_mask)}")
-        print("DEBUG: VISUAL PIPELINE TRACE - END")
+            logger.debug(f"  - Selected mask sum: {np.sum(self._model.selected_mask)}")
+        logger.debug("VISUAL PIPELINE TRACE - END")
 
     def _debug_selection_rendering(self, selected_mask: np.ndarray) -> None:
         """Debug utility for selection visualization."""
-        print("DEBUG: SELECTION RENDERING")
-        print(f"  - Selection mask type: {type(selected_mask)}")
-        print(
+        logger.debug("SELECTION RENDERING")
+        logger.debug(f"  - Selection mask type: {type(selected_mask)}")
+        logger.debug(
             f"  - Selection mask shape: {selected_mask.shape if selected_mask is not None else 'None'}"
         )
-        print(
+        logger.debug(
             f"  - Selection mask sum: {np.sum(selected_mask) if selected_mask is not None else 'None'}"
         )
-        print(
+        logger.debug(
             f"  - Selection mask dtype: {selected_mask.dtype if selected_mask is not None else 'None'}"
         )
         if selected_mask is not None and len(selected_mask) > 0:
-            print(f"  - First 5 selections: {selected_mask[:5]}")
-            print(f"  - Last 5 selections: {selected_mask[-5:]}")
-        print("DEBUG: SELECTION RENDERING - END")
+            logger.debug(f"  - First 5 selections: {selected_mask[:5]}")
+            logger.debug(f"  - Last 5 selections: {selected_mask[-5:]}")
+        logger.debug("SELECTION RENDERING - END")
 
     def _debug_canvas_operations(self) -> None:
         """Debug utility for matplotlib canvas operations."""
-        print("DEBUG: CANVAS OPERATIONS")
-        print(f"  - Canvas exists: {self._canvas is not None}")
+        logger.debug("CANVAS OPERATIONS")
+        logger.debug(f"  - Canvas exists: {self._canvas is not None}")
         if self._canvas:
-            print(f"  - Canvas figure: {self._canvas.figure is not None}")
-            print(f"  - Canvas visible: {self._canvas.isVisible()}")
-            print(f"  - Canvas enabled: {self._canvas.isEnabled()}")
-            print(f"  - Canvas size: {self._canvas.size()}")
-            print(f"  - Canvas geometry: {self._canvas.geometry()}")
-        print("DEBUG: CANVAS OPERATIONS - END")
+            logger.debug(f"  - Canvas figure: {self._canvas.figure is not None}")
+            logger.debug(f"  - Canvas visible: {self._canvas.isVisible()}")
+            logger.debug(f"  - Canvas enabled: {self._canvas.isEnabled()}")
+            logger.debug(f"  - Canvas size: {self._canvas.size()}")
+            logger.debug(f"  - Canvas geometry: {self._canvas.geometry()}")
+        logger.debug("CANVAS OPERATIONS - END")
