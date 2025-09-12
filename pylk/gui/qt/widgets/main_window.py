@@ -18,7 +18,8 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from ..adapters.project_controller_adapter import QtProjectControllerAdapter
+from pylk.core.controllers.project import ProjectController
+
 from .plk_view import PlkView
 
 
@@ -47,8 +48,8 @@ class MainWindow(QMainWindow):
         self._tim_path: str | None = None
         self._testpulsar: bool = testpulsar
 
-        # Initialize controller using Qt adapter
-        self._project_controller = QtProjectControllerAdapter(self)
+        # Initialize controller directly
+        self._project_controller = ProjectController(self)
         self._connect_controller_signals()
 
         # Set minimum window size (matching pintk)

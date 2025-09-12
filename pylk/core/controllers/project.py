@@ -4,21 +4,25 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..interfaces.controller_interface import ControllerInterface
-from ..interfaces.signal_interface import SignalInterface
+from PyQt6.QtCore import QObject, pyqtSignal
+
 from ..models.pulsar import PulsarModel
 
 
-class ProjectController(ControllerInterface):
+class ProjectController(QObject):
     """Core controller for managing project state and coordinating model/view (GUI-agnostic)."""
 
-    def __init__(self, signal_handler: SignalInterface | None = None) -> None:
+    # Qt signals
+    projectLoaded = pyqtSignal(object)  # PulsarModel
+    projectClosed = pyqtSignal()  # Project closed
+
+    def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the project controller.
 
         Args:
-            signal_handler: Optional signal handler for emitting events
+            parent: Optional parent QObject
         """
-        self._signal_handler = signal_handler
+        super().__init__(parent)
         self._model: PulsarModel | None = None
 
     @property
@@ -63,15 +67,14 @@ class ProjectController(ControllerInterface):
         # Close any existing project
         self.close_project()
 
-        # Create new model with signal handler
-        self._model = PulsarModel(self._signal_handler)
+        # Create new model
+        self._model = PulsarModel(self)
 
         # Load the project
         self._model.load(par_path, tim_path, fitter, ephem)
 
-        # Emit signal if signal handler is available
-        if self._signal_handler:
-            self._signal_handler.emit("projectLoaded", self._model)
+        # Emit Qt signal
+        self.projectLoaded.emit(self._model)
 
         return self._model
 
@@ -87,15 +90,14 @@ class ProjectController(ControllerInterface):
         # Close any existing project
         self.close_project()
 
-        # Create new model with signal handler
-        self._model = PulsarModel(self._signal_handler)
+        # Create new model
+        self._model = PulsarModel(self)
 
         # Load mock data
         self._model.load_mock_data()
 
-        # Emit signal if signal handler is available
-        if self._signal_handler:
-            self._signal_handler.emit("projectLoaded", self._model)
+        # Emit Qt signal
+        self.projectLoaded.emit(self._model)
 
         return self._model
 
@@ -104,9 +106,8 @@ class ProjectController(ControllerInterface):
         if self._model:
             self._model.clear()
             self._model = None
-            # Emit signal if signal handler is available
-            if self._signal_handler:
-                self._signal_handler.emit("projectClosed")
+            # Emit Qt signal
+            self.projectClosed.emit()
 
     def reset(self) -> None:
         """Reset the controller to initial state."""

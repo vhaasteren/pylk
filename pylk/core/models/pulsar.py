@@ -8,9 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..interfaces.model_interface import ModelInterface
-from ..interfaces.signal_interface import SignalInterface
 from ..mocks import generate_mock_pulsar_data
 
 logger = logging.getLogger(__name__)
@@ -43,17 +42,22 @@ except ImportError:
     Residuals = pint.residuals.Residuals
 
 
-class PulsarModel(ModelInterface):
+class PulsarModel(QObject):
     """Core model for pulsar data loaded from PAR+TIM files (GUI-agnostic)."""
 
-    def __init__(self, signal_handler: SignalInterface | None = None) -> None:
+    # Qt signals
+    selectionChanged = pyqtSignal(object)  # Boolean array of selected TOAs
+    residualsChanged = pyqtSignal(dict)  # Residuals data
+    modelChanged = pyqtSignal()  # Model parameters changed
+    toasChanged = pyqtSignal()  # TOA data changed
+
+    def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the pulsar model.
 
         Args:
-            signal_handler: Optional signal handler for emitting events
+            parent: Optional parent QObject
         """
-        self._signal_handler = signal_handler
-        print(f"DEBUG: PulsarModel.__init__ - signal_handler: {type(signal_handler)}")
+        super().__init__(parent)
         self._model: Any = None
         self._toas: Any = None
         self._residuals: Any = None
@@ -133,11 +137,10 @@ class PulsarModel(ModelInterface):
             self._selected_mask = np.zeros(len(self._toas), dtype=bool)
             logger.debug(f"Initialized selection mask for {len(self._toas)} TOAs")
 
-            # Emit signals if signal handler is available
-            if self._signal_handler:
-                self._signal_handler.emit("modelChanged")
-                self._signal_handler.emit("toasChanged")
-                self._signal_handler.emit("selectionChanged", self._selected_mask)
+            # Emit Qt signals
+            self.modelChanged.emit()
+            self.toasChanged.emit()
+            self.selectionChanged.emit(self._selected_mask)
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -172,11 +175,10 @@ class PulsarModel(ModelInterface):
             self._selected_mask = np.zeros(len(self._toas), dtype=bool)
             logger.debug(f"Initialized selection mask for {len(self._toas)} mock TOAs")
 
-            # Emit signals if signal handler is available
-            if self._signal_handler:
-                self._signal_handler.emit("modelChanged")
-                self._signal_handler.emit("toasChanged")
-                self._signal_handler.emit("selectionChanged", self._selected_mask)
+            # Emit Qt signals
+            self.modelChanged.emit()
+            self.toasChanged.emit()
+            self.selectionChanged.emit(self._selected_mask)
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -199,7 +201,56 @@ class PulsarModel(ModelInterface):
         try:
             # Check if we're using mock data
             if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # For mock data, residuals are already computed
+                # For mock data, use cached residuals for initial load
+                # Only recompute if residuals don't exist or TOA count changed
+                if self._residuals is None or len(
+                    self._residuals.time_resids.to("us").value
+                ) != len(self._toas):
+                    # Recompute residuals for mock data when needed
+                    try:
+                        self._residuals = Residuals(self._toas, self._model)
+                    except AttributeError:
+                        # MockModel doesn't have components, use existing residuals if available
+                        logger.warning(
+                            "MockModel incompatible with Residuals, using existing residuals"
+                        )
+                        if self._residuals is not None:
+                            # Use existing residuals
+                            mjd = self._toas.get_mjds().value
+                            res_us = self._residuals.time_resids.to("us").value
+                            err_us = self._toas.get_errors().to("us").value
+                            rms_us = float(np.sqrt(np.mean(res_us**2)))
+                            n = len(mjd)
+                            payload = {
+                                "mjd": mjd,
+                                "res": res_us,
+                                "err": err_us,
+                                "rms_us": rms_us,
+                                "n": n,
+                            }
+                            self.residualsChanged.emit(payload)
+                            return payload
+                        else:
+                            # No existing residuals, create dummy ones
+                            logger.warning(
+                                "No existing residuals available, creating dummy residuals"
+                            )
+                            mjd = self._toas.get_mjds().value
+                            res_us = np.zeros_like(mjd)
+                            err_us = self._toas.get_errors().to("us").value
+                            rms_us = 0.0
+                            n = len(mjd)
+                            payload = {
+                                "mjd": mjd,
+                                "res": res_us,
+                                "err": err_us,
+                                "rms_us": rms_us,
+                                "n": n,
+                            }
+                            self.residualsChanged.emit(payload)
+                            return payload
+
+                # Use cached residuals for mock data
                 mjd = self._toas.get_mjds().value
                 res_us = self._residuals.time_resids.to("us").value
                 err_us = self._toas.get_errors().to("us").value
@@ -226,9 +277,8 @@ class PulsarModel(ModelInterface):
 
             logger.info(f"Computed residuals: {n} points, RMS = {rms_us:.2f} μs")
 
-            # Emit signal if signal handler is available
-            if self._signal_handler:
-                self._signal_handler.emit("residualsChanged", payload)
+            # Emit Qt signal
+            self.residualsChanged.emit(payload)
 
             return payload
 
@@ -316,8 +366,7 @@ class PulsarModel(ModelInterface):
             return
 
         self._selected_mask = mask.astype(bool)
-        if self._signal_handler:
-            self._signal_handler.emit("selectionChanged", self._selected_mask)
+        self.selectionChanged.emit(self._selected_mask)
         logger.debug(f"Selection updated: {np.sum(self._selected_mask)} TOAs selected")
 
     def toggle_selection(self, index: int) -> None:
@@ -335,26 +384,15 @@ class PulsarModel(ModelInterface):
             self._selected_mask = np.zeros(len(self._toas), dtype=bool)
 
         self._selected_mask[index] = not self._selected_mask[index]
-        print(
-            f"DEBUG: Toggled TOA {index}, now {'selected' if self._selected_mask[index] else 'deselected'}"
-        )
-        if self._signal_handler:
-            print(
-                f"DEBUG: Core model emitting selectionChanged signal with {np.sum(self._selected_mask)} selected TOAs"
-            )
-            print(f"DEBUG: Core model signal_handler type: {type(self._signal_handler)}")
-            self._signal_handler.emit("selectionChanged", self._selected_mask)
-            print("DEBUG: Core model signal emission completed")
-        else:
-            print("DEBUG: Core model - No signal handler available")
+        # Emit Qt signal
+        self.selectionChanged.emit(self._selected_mask)
         logger.debug(f"TOA {index} {'selected' if self._selected_mask[index] else 'deselected'}")
 
     def clear_selection(self) -> None:
         """Clear all TOA selections."""
         if hasattr(self, "_selected_mask") and self._selected_mask is not None:
             self._selected_mask.fill(False)
-            if self._signal_handler:
-                self._signal_handler.emit("selectionChanged", self._selected_mask)
+            self.selectionChanged.emit(self._selected_mask)
             logger.debug("All TOA selections cleared")
 
     def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
@@ -376,14 +414,8 @@ class PulsarModel(ModelInterface):
 
         # Add to existing selection
         self._selected_mask |= in_area
-        if self._signal_handler:
-            print(
-                f"DEBUG: Core model area selection emitting signal with {np.sum(self._selected_mask)} selected TOAs"
-            )
-            self._signal_handler.emit("selectionChanged", self._selected_mask)
-            print("DEBUG: Core model area selection signal emission completed")
-        else:
-            print("DEBUG: Core model area selection - No signal handler available")
+        # Emit Qt signal
+        self.selectionChanged.emit(self._selected_mask)
         logger.debug(f"Area selection: {np.sum(in_area)} TOAs added to selection")
 
     def delete_selected_toas(self) -> None:
@@ -414,28 +446,111 @@ class PulsarModel(ModelInterface):
             self._selected_mask = None
 
             # Recompute residuals
-            print(f"DEBUG: Deleting {len(selected_indices)} TOAs, recomputing residuals...")
+            logger.debug(f"Deleting {len(selected_indices)} TOAs, recomputing residuals...")
             residuals_payload = self.compute_prefit_residuals()
-            print(
-                f"DEBUG: Residuals recomputed - MJD: {len(residuals_payload.get('mjd', []))}, Res: {len(residuals_payload.get('res', []))}"
-            )
 
             # Verify data consistency
             mjd_len = len(residuals_payload.get("mjd", []))
             res_len = len(residuals_payload.get("res", []))
             if mjd_len != res_len:
-                print(
-                    f"DEBUG: ERROR - Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}"
-                )
+                logger.error(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
                 # This should not happen - investigate the issue
 
             # Emit signals
-            if self._signal_handler:
-                print("DEBUG: Emitting toasChanged and selectionChanged signals after deletion")
-                self._signal_handler.emit("toasChanged")
-                self._signal_handler.emit("selectionChanged", np.array([], dtype=bool))
+            # Emit Qt signals
+            self.toasChanged.emit()
+            self.selectionChanged.emit(np.array([], dtype=bool))
 
             logger.info(f"Deleted {len(selected_indices)} TOAs")
 
         except Exception as e:
             logger.error(f"Failed to delete selected TOAs: {e}", exc_info=True)
+
+    def delete_toa(self, index: int) -> None:
+        """Delete a specific TOA by index from the dataset."""
+        if not self.is_loaded():
+            logger.warning("No TOAs loaded, cannot delete")
+            return
+
+        if index < 0 or index >= len(self._toas):
+            logger.warning(f"Invalid TOA index {index}, must be between 0 and {len(self._toas)-1}")
+            return
+
+        try:
+            # Create mask to keep all TOAs except the one at index
+            keep_mask = np.ones(len(self._toas), dtype=bool)
+            keep_mask[index] = False
+
+            # For mock data, update residuals BEFORE updating TOAs to avoid length mismatch
+            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
+                if self._residuals is not None:
+                    # Remove the deleted TOA from residuals by creating a mask
+                    residuals_length = len(self._residuals.time_resids.to("us").value)
+                    toas_length = len(self._toas)
+                    logger.debug(
+                        f"Residuals length: {residuals_length}, TOAs length: {toas_length}"
+                    )
+
+                    if residuals_length == toas_length:
+                        # Filter residuals using the same mask as TOAs
+                        from pylk.core.mocks.data_generator import MockResiduals
+
+                        # Get residuals in microseconds, filter, then convert back to seconds for MockResiduals
+                        filtered_residuals_us = self._residuals.time_resids.to("us").value[
+                            keep_mask
+                        ]
+                        filtered_residuals_s = (
+                            filtered_residuals_us / 1e6
+                        )  # Convert back to seconds
+                        self._residuals = MockResiduals(filtered_residuals_s)
+                        logger.debug(
+                            f"Updated mock residuals: removed TOA at index {index}, converted us->s"
+                        )
+                    else:
+                        logger.warning(
+                            f"Length mismatch: residuals={residuals_length}, toas={toas_length}, skipping residual filtering"
+                        )
+
+            # Update TOAs to only include remaining ones
+            self._toas = self._toas[keep_mask]
+
+            # Clear selection if it exists
+            if hasattr(self, "_selected_mask") and self._selected_mask is not None:
+                # Adjust selection mask to account for deleted TOA
+                if index < len(self._selected_mask):
+                    # Remove the deleted TOA from selection mask
+                    self._selected_mask = np.concatenate(
+                        [self._selected_mask[:index], self._selected_mask[index + 1 :]]
+                    )
+                else:
+                    # If index is beyond selection mask, just clear it
+                    self._selected_mask = None
+
+            # Recompute residuals
+            logger.debug(f"Deleting TOA at index {index}, recomputing residuals...")
+            # For mock data, we already updated residuals above, so just compute normally
+            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
+                # For mock data, compute residuals normally (already filtered above)
+                residuals_payload = self.compute_prefit_residuals()
+            else:
+                # For real data, compute normally
+                residuals_payload = self.compute_prefit_residuals()
+
+            # Verify data consistency
+            mjd_len = len(residuals_payload.get("mjd", []))
+            res_len = len(residuals_payload.get("res", []))
+            if mjd_len != res_len:
+                logger.error(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
+                # This should not happen - investigate the issue
+
+            # Emit signals
+            self.toasChanged.emit()
+            if hasattr(self, "_selected_mask") and self._selected_mask is not None:
+                self.selectionChanged.emit(self._selected_mask)
+            else:
+                self.selectionChanged.emit(np.array([], dtype=bool))
+
+            logger.info(f"Deleted TOA at index {index}")
+
+        except Exception as e:
+            logger.error(f"Failed to delete TOA at index {index}: {e}", exc_info=True)

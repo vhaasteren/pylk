@@ -232,3 +232,87 @@ class TestPlkView:
         # Should have been resized to 80% of parent width (800px)
         # Note: This test verifies the logic runs without error
         # The actual resize behavior is harder to test in unit tests
+
+    def test_right_click_deletes_specific_toa(self, view):
+        """Test that right-click deletes the specific TOA clicked on."""
+        # Create a mock model with delete_toa method
+        mock_model = Mock()
+        mock_model.delete_toa = Mock()
+        # Mock the residuals property to avoid plotting errors
+        mock_model.residuals = None
+
+        # Set the model
+        view.set_model(mock_model)
+
+        # Mock the _coord_to_point method to return a specific index
+        view._coord_to_point = Mock(return_value=5)
+
+        # Create a mock matplotlib right-click event
+        class MockEvent:
+            def __init__(self):
+                self.button = 3  # Right click
+                self.xdata = 100.0
+                self.ydata = 100.0
+                self.inaxes = view._ax  # Mock axes
+
+        event = MockEvent()
+
+        # Simulate right-click
+        view._on_click(event)
+
+        # Verify that delete_toa was called with the correct index
+        mock_model.delete_toa.assert_called_once_with(5)
+        # Verify that _coord_to_point was called to find the TOA
+        view._coord_to_point.assert_called_once_with(100.0, 100.0)
+
+    def test_right_click_without_model(self, view):
+        """Test that right-click handles missing model gracefully."""
+        # Don't set a model
+        view._model = None
+
+        # Create a mock matplotlib right-click event
+        class MockEvent:
+            def __init__(self):
+                self.button = 3  # Right click
+                self.xdata = 100.0
+                self.ydata = 100.0
+                self.inaxes = view._ax  # Mock axes
+
+        event = MockEvent()
+
+        # Should not raise an exception
+        view._on_click(event)
+
+        # No assertions needed - just verify no exception is raised
+
+    def test_right_click_not_on_toa(self, view):
+        """Test that right-click does nothing when not clicking on a TOA."""
+        # Create a mock model with delete_toa method
+        mock_model = Mock()
+        mock_model.delete_toa = Mock()
+        # Mock the residuals property to avoid plotting errors
+        mock_model.residuals = None
+
+        # Set the model
+        view.set_model(mock_model)
+
+        # Mock the _coord_to_point method to return None (not on a TOA)
+        view._coord_to_point = Mock(return_value=None)
+
+        # Create a mock matplotlib right-click event
+        class MockEvent:
+            def __init__(self):
+                self.button = 3  # Right click
+                self.xdata = 100.0
+                self.ydata = 100.0
+                self.inaxes = view._ax  # Mock axes
+
+        event = MockEvent()
+
+        # Simulate right-click
+        view._on_click(event)
+
+        # Verify that delete_toa was NOT called
+        mock_model.delete_toa.assert_not_called()
+        # Verify that _coord_to_point was called to find the TOA
+        view._coord_to_point.assert_called_once_with(100.0, 100.0)

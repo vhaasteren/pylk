@@ -22,7 +22,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from ..adapters.pulsar_model_adapter import QtPulsarModelAdapter
+from pylk.core.models.pulsar import PulsarModel
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ class PlkView(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         print("DEBUG: PlkView.__init__ called")
         super().__init__(parent)
-        self._model: QtPulsarModelAdapter | None = None
+        self._model: PulsarModel | None = None
         print("DEBUG: Setting up UI")
         self._setup_ui()
         print("DEBUG: Setting up interaction")
@@ -90,21 +90,33 @@ class PlkView(QWidget):
         self._canvas.mpl_connect("button_release_event", self._on_release)
         self._canvas.mpl_connect("motion_notify_event", self._on_motion)
         self._canvas.mpl_connect("key_press_event", self._on_key_press)
+        self._canvas.mpl_connect("scroll_event", self._on_scroll)
         print("DEBUG: Matplotlib events connected")
+
+        # Enable zoom and pan functionality
+        from matplotlib.widgets import Cursor
+
+        self._cursor = Cursor(self._ax, useblit=True, color="red", linewidth=1)
+
+        # Enable matplotlib's built-in navigation (zoom, pan, etc.)
+        self._ax.set_navigate(True)
 
         # Set focus policy to receive key events
         from qtpy.QtCore import Qt
 
-        print("DEBUG: Setting focus policy to StrongFocus")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._canvas.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        print(f"DEBUG: Focus policy set, current focus: {self.hasFocus()}")
         print("DEBUG: _setup_interaction completed")
 
     def showEvent(self, event: QEvent) -> None:
         """Ensure proper sizing when the widget is shown."""
         super().showEvent(event)  # type: ignore[arg-type]
         self._ensure_minimum_width()
+
+        # Set focus to canvas after widget is shown
+        from qtpy.QtCore import QTimer
+
+        QTimer.singleShot(100, self.setFocusToCanvas)
 
     def resizeEvent(self, event: QEvent) -> None:
         """Handle resize events to maintain proper sizing."""
@@ -129,11 +141,11 @@ class PlkView(QWidget):
                     f"Resized PlkView to {min_width}px (80% of parent width {parent_width}px)"
                 )
 
-    def set_model(self, model: QtPulsarModelAdapter) -> None:
-        """Connect to a QtPulsarModelAdapter's signals.
+    def set_model(self, model: PulsarModel) -> None:
+        """Connect to a PulsarModel's signals.
 
         Args:
-            model: QtPulsarModelAdapter instance with residualsChanged signal
+            model: PulsarModel instance with Qt signals
         """
         if self._model:
             # Disconnect from previous model
@@ -251,11 +263,24 @@ class PlkView(QWidget):
                 f"DEBUG: on_residuals_changed - stored residuals data with keys: {list(payload.keys())}"
             )
 
+            # Preserve zoom limits only if there's meaningful data plotted
+            print("DEBUG: on_residuals_changed - checking for existing data")
+            xlim = self._ax.get_xlim()
+            ylim = self._ax.get_ylim()
+            has_existing_data = len(self._ax.get_lines()) > 0 or len(self._ax.collections) > 0
+            # Only preserve zoom if we have data AND the limits are not the default (0,1) range
+            has_meaningful_zoom = has_existing_data and not (
+                xlim == (0.0, 1.0) and ylim == (0.0, 1.0)
+            )
+            print(
+                f"DEBUG: Has existing data: {has_existing_data}, has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
+            )
+
             # Clear previous plot
             print("DEBUG: on_residuals_changed - clearing plot and plotting data")
             self._ax.clear()
 
-            # Plot with error bars
+            # Plot with error bars using consistent colors
             print(f"DEBUG: on_residuals_changed - plotting {len(mjd)} points")
             self._ax.errorbar(
                 mjd,
@@ -265,6 +290,7 @@ class PlkView(QWidget):
                 markersize=4,
                 capsize=3,
                 alpha=0.7,
+                color="blue",
                 label="Pre-fit residuals",
             )
 
@@ -277,10 +303,20 @@ class PlkView(QWidget):
             # Add legend
             self._ax.legend()
 
+            # Restore zoom limits only if there was meaningful zoom
+            if has_meaningful_zoom:
+                print("DEBUG: on_residuals_changed - restoring zoom limits")
+                self._ax.set_xlim(xlim)
+                self._ax.set_ylim(ylim)
+                print(f"DEBUG: Restored limits - x: {xlim}, y: {ylim}")
+            else:
+                print("DEBUG: on_residuals_changed - using auto-scaling for initial plot")
+
             # Refresh the canvas
-            print("DEBUG: on_residuals_changed - drawing canvas")
             self._canvas.draw()
-            print("DEBUG: on_residuals_changed - canvas drawn")
+
+            # Set focus to canvas for keyboard events (especially important on initial load)
+            self.setFocusToCanvas()
 
             logger.info(f"Updated plot with {n} residuals, RMS = {rms_us:.2f} μs")
 
@@ -317,9 +353,18 @@ class PlkView(QWidget):
             print("DEBUG: GUI - no model available for selection update")
             return
 
-        # Get current residuals data in dictionary format
+        # Get current residuals data from model
         print("DEBUG: SIGNAL RECEPTION - Getting residuals data")
-        residuals = getattr(self, "_current_residuals", None)
+        if (
+            not self._model
+            or not hasattr(self._model, "residuals")
+            or self._model.residuals is None
+        ):
+            print("DEBUG: GUI - no model or residuals available for selection update")
+            return
+
+        # Get fresh residuals data from model
+        residuals = self._model.compute_prefit_residuals()
         print(f"DEBUG: Residuals type: {type(residuals)}")
 
         if not residuals or not isinstance(residuals, dict):
@@ -419,14 +464,20 @@ class PlkView(QWidget):
             # Ensure the widget and canvas have focus for keyboard events
             self.setFocus()
             self.setFocusToCanvas()
-            # Right click for deletion - first select the TOA, then delete it
-            index = self._coord_to_point(event.xdata, event.ydata)
-            print(f"DEBUG: Coord to point returned index: {index}")
-            if index is not None:
-                # Select the TOA first
-                self._model.toggle_selection(index)
-                # Then delete all selected TOAs
-                self._model.delete_selected_toas()
+            # Clear any previous drag state for right-click
+            self._drag_start = None
+            self._is_dragging = False
+            # Right click for deleting specific TOA
+            if self._model and hasattr(self._model, "delete_toa"):
+                # Find which TOA was clicked on
+                index = self._coord_to_point(event.xdata, event.ydata)
+                if index is not None:
+                    print(f"DEBUG: Deleting TOA at index {index}")
+                    self._model.delete_toa(index)
+                else:
+                    print("DEBUG: Right-click not on a TOA, nothing to delete")
+            else:
+                print("DEBUG: No model or delete method available")
 
     def _on_release(self, event) -> None:
         """Handle mouse release events."""
@@ -436,21 +487,36 @@ class PlkView(QWidget):
         if event.inaxes != self._ax:
             return
 
+        # Only handle left click releases (right clicks are handled in _on_click)
+        if event.button != 1:
+            return
+
         if event.button == 1:  # Left click
             print(
                 f"DEBUG: Release - is_dragging={self._is_dragging}, drag_start={self._drag_start}"
             )
             if self._is_dragging and self._drag_start:
-                # Area selection
-                print("DEBUG: Area selection")
-                x_min, x_max = min(self._drag_start[0], event.xdata), max(
-                    self._drag_start[0], event.xdata
-                )
-                y_min, y_max = min(self._drag_start[1], event.ydata), max(
-                    self._drag_start[1], event.ydata
-                )
-                self._model.select_area(x_min, x_max, y_min, y_max)
-                self._clear_selection_rectangle()
+                # Area selection - only if we actually dragged a reasonable distance
+                drag_distance = (
+                    (event.xdata - self._drag_start[0]) ** 2
+                    + (event.ydata - self._drag_start[1]) ** 2
+                ) ** 0.5
+                if drag_distance > 5:  # Minimum drag distance in pixels
+                    print("DEBUG: Area selection")
+                    x_min, x_max = min(self._drag_start[0], event.xdata), max(
+                        self._drag_start[0], event.xdata
+                    )
+                    y_min, y_max = min(self._drag_start[1], event.ydata), max(
+                        self._drag_start[1], event.ydata
+                    )
+                    self._model.select_area(x_min, x_max, y_min, y_max)
+                    self._clear_selection_rectangle()
+                else:
+                    # Treat as single point selection
+                    print("DEBUG: Small drag treated as single point selection")
+                    index = self._coord_to_point(event.xdata, event.ydata)
+                    if index is not None:
+                        self._model.toggle_selection(index)
             elif self._drag_start:
                 # Single point selection
                 print("DEBUG: Single point selection")
@@ -472,12 +538,17 @@ class PlkView(QWidget):
             return
 
         if self._drag_start and event.button == 1:
-            print(f"DEBUG: Motion - setting is_dragging=True, drag_start={self._drag_start}")
-            self._is_dragging = True
-            # Draw selection rectangle
-            self._draw_selection_rectangle(
-                self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
-            )
+            # Only start dragging if we've moved a minimum distance
+            drag_distance = (
+                (event.xdata - self._drag_start[0]) ** 2 + (event.ydata - self._drag_start[1]) ** 2
+            ) ** 0.5
+            if drag_distance > 5:  # Minimum drag distance in pixels
+                print(f"DEBUG: Motion - setting is_dragging=True, drag_start={self._drag_start}")
+                self._is_dragging = True
+                # Draw selection rectangle
+                self._draw_selection_rectangle(
+                    self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
+                )
 
     def _on_key_press(self, event) -> None:
         """Handle matplotlib keyboard events - delegate to Qt handler."""
@@ -528,6 +599,15 @@ class PlkView(QWidget):
         elif key == Qt.Key.Key_U:
             print("DEBUG: Qt Unselect key pressed")
             self._unselect_all()
+        elif key == Qt.Key.Key_Plus or key == Qt.Key.Key_Equal:
+            print("DEBUG: Qt Zoom in key pressed")
+            self._zoom_in()
+        elif key == Qt.Key.Key_Minus:
+            print("DEBUG: Qt Zoom out key pressed")
+            self._zoom_out()
+        elif key == Qt.Key.Key_0:
+            print("DEBUG: Qt Reset zoom key pressed")
+            self._reset_zoom()
         else:
             # Pass to parent for other keys
             print(f"DEBUG: Qt keyPressEvent - unhandled key {key}, passing to parent")
@@ -546,11 +626,16 @@ Keyboard Shortcuts:
 - k: Rescale plot axes
 - r: Reset selection
 - u: Unselect all TOAs
+- +: Zoom in
+- -: Zoom out
+- 0: Reset zoom
 
 Mouse Controls:
 - Left click: Select/deselect TOA
-- Right click: Delete selected TOA
+- Right click: Delete selected TOAs
 - Click and drag: Area selection
+- Mouse wheel: Zoom in/out
+- Middle mouse drag: Pan plot
         """
         QMessageBox.information(self, "Pylk Help", help_text)
 
@@ -558,23 +643,91 @@ Mouse Controls:
         """Rescale plot axes."""
         print("DEBUG: _rescale_plot called")
         if hasattr(self, "_ax") and self._ax:
+            # Simply rescale the existing plot without recomputing data
             self._ax.relim()
             self._ax.autoscale()
             self._canvas.draw()
 
     def _reset_selection(self) -> None:
-        """Reset selection."""
+        """Reset selection and recompute residuals."""
         print("DEBUG: _reset_selection called")
         if self._model and hasattr(self._model, "clear_selection"):
             self._model.clear_selection()
+            # Reset selection should also recompute residuals and reset zoom
             if hasattr(self._model, "compute_prefit_residuals"):
-                self._model.compute_prefit_residuals()
+                # Force auto-scaling by temporarily clearing the stored zoom state
+                self._has_existing_data = False
+                self._has_meaningful_zoom = False
+                residuals = self._model.compute_prefit_residuals()
+                if residuals:
+                    # Clear plot and redraw with auto-scaling to reset zoom
+                    self._ax.clear()
+                    self.on_residuals_changed(residuals)
 
     def _unselect_all(self) -> None:
-        """Unselect all TOAs."""
+        """Unselect all TOAs without recomputing residuals."""
         print("DEBUG: _unselect_all called")
         if self._model and hasattr(self._model, "clear_selection"):
             self._model.clear_selection()
+            # Unselect all should NOT recompute residuals, just clear selection
+
+    def _zoom_in(self) -> None:
+        """Zoom in on the plot."""
+        print("DEBUG: _zoom_in called")
+        if self._ax:
+            # Get current limits
+            xlim = self._ax.get_xlim()
+            ylim = self._ax.get_ylim()
+
+            # Calculate new limits (zoom by factor of 0.8)
+            x_center = (xlim[0] + xlim[1]) / 2
+            y_center = (ylim[0] + ylim[1]) / 2
+            x_range = (xlim[1] - xlim[0]) * 0.8
+            y_range = (ylim[1] - ylim[0]) * 0.8
+
+            self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
+            self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
+            self._canvas.draw()
+
+    def _zoom_out(self) -> None:
+        """Zoom out on the plot."""
+        print("DEBUG: _zoom_out called")
+        if self._ax:
+            # Get current limits
+            xlim = self._ax.get_xlim()
+            ylim = self._ax.get_ylim()
+
+            # Calculate new limits (zoom by factor of 1.25)
+            x_center = (xlim[0] + xlim[1]) / 2
+            y_center = (ylim[0] + ylim[1]) / 2
+            x_range = (xlim[1] - xlim[0]) * 1.25
+            y_range = (ylim[1] - ylim[0]) * 1.25
+
+            self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
+            self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
+            self._canvas.draw()
+
+    def _reset_zoom(self) -> None:
+        """Reset zoom to show all data."""
+        print("DEBUG: _reset_zoom called")
+        if self._ax:
+            self._ax.relim()
+            self._ax.autoscale()
+            self._canvas.draw()
+
+    def _on_scroll(self, event) -> None:
+        """Handle mouse wheel scroll events for zooming."""
+        if not event.inaxes:
+            return
+
+        print(f"DEBUG: Scroll event - step: {event.step}")
+
+        if event.step > 0:
+            # Scroll up - zoom in
+            self._zoom_in()
+        else:
+            # Scroll down - zoom out
+            self._zoom_out()
 
     def _map_matplotlib_key_to_qt(self, mpl_key: str) -> Qt.Key | None:
         """Map matplotlib key to Qt key."""
@@ -583,14 +736,16 @@ Mouse Controls:
             "k": Qt.Key.Key_K,
             "r": Qt.Key.Key_R,
             "u": Qt.Key.Key_U,
+            "+": Qt.Key.Key_Plus,
+            "=": Qt.Key.Key_Equal,
+            "-": Qt.Key.Key_Minus,
+            "0": Qt.Key.Key_0,
         }
         return key_map.get(mpl_key.lower())
 
     def setFocusToCanvas(self) -> None:
         """Set focus to the matplotlib canvas (like Qtip does)."""
-        print("DEBUG: setFocusToCanvas called")
         self._canvas.setFocus()
-        print(f"DEBUG: Canvas focus set, canvas has focus: {self._canvas.hasFocus()}")
 
     def _coord_to_point(self, x: float, y: float) -> int | None:
         """Convert click coordinates to TOA index."""
@@ -606,13 +761,13 @@ Mouse Controls:
                 print("DEBUG: _coord_to_point - missing toas or residuals")
                 return None
 
-            # Use current residuals data to ensure consistent lengths
-            residuals = getattr(self, "_current_residuals", None)
+            # Get fresh residuals data from model to ensure consistent lengths
+            residuals = self._model.compute_prefit_residuals()
             if residuals and isinstance(residuals, dict):
                 mjd = residuals.get("mjd", [])
                 res_us = residuals.get("res", [])
                 print(
-                    f"DEBUG: _coord_to_point - using _current_residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                    f"DEBUG: _coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
                 # Fallback to model data
@@ -650,8 +805,14 @@ Mouse Controls:
 
     def _draw_selection_rectangle(self, x1: float, y1: float, x2: float, y2: float) -> None:
         """Draw selection rectangle during drag."""
+        # Clear previous rectangle safely
         if self._drag_rectangle:
-            self._drag_rectangle.remove()
+            try:
+                self._drag_rectangle.remove()
+            except (NotImplementedError, AttributeError):
+                # If removal fails, just clear the reference
+                pass
+            self._drag_rectangle = None
 
         import matplotlib.pyplot as plt
 
@@ -671,25 +832,13 @@ Mouse Controls:
     def _clear_selection_rectangle(self) -> None:
         """Remove selection rectangle."""
         if self._drag_rectangle:
-            self._drag_rectangle.remove()
+            try:
+                self._drag_rectangle.remove()
+            except (NotImplementedError, AttributeError):
+                # If removal fails, just clear the reference
+                pass
             self._drag_rectangle = None
             self._canvas.draw()
-
-    def _show_help(self) -> None:
-        """Show help text for keyboard shortcuts."""
-        help_text = """
-Keyboard Shortcuts:
-  r - Reset selection and plot
-  u - Unselect all TOAs
-  k - Rescale axes
-  h - Show this help
-
-Mouse Actions:
-  Left click - Select/deselect TOA
-  Right click - Delete selected TOAs
-  Click and drag - Select area
-        """
-        logger.info(help_text)
 
     def _update_plot_with_selection(self, selected_mask: np.ndarray, residuals: dict) -> None:
         """Update the plot to show selected/unselected TOAs with different colors."""
@@ -711,6 +860,16 @@ Mouse Actions:
             return
 
         try:
+            print("DEBUG: VISUAL UPDATE PIPELINE - Checking zoom limits")
+            # Preserve current zoom limits before clearing
+            xlim = self._ax.get_xlim()
+            ylim = self._ax.get_ylim()
+            # Only preserve zoom if the limits are not the default (0,1) range
+            has_meaningful_zoom = not (xlim == (0.0, 1.0) and ylim == (0.0, 1.0))
+            print(
+                f"DEBUG: Has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
+            )
+
             print("DEBUG: VISUAL UPDATE PIPELINE - Clearing plot")
             # Clear the current plot
             self._ax.clear()
@@ -720,7 +879,10 @@ Mouse Actions:
             print("DEBUG: VISUAL UPDATE PIPELINE - Extracting data from residuals")
             mjd = residuals.get("mjd", [])
             res_us = residuals.get("res", [])
-            print(f"DEBUG: Data extracted - MJD: {len(mjd)}, Residuals: {len(res_us)}")
+            err = residuals.get("err", [])
+            print(
+                f"DEBUG: Data extracted - MJD: {len(mjd)}, Residuals: {len(res_us)}, Errors: {len(err)}"
+            )
 
             if len(mjd) == 0 or len(res_us) == 0:
                 print("DEBUG: _update_plot_with_selection - no data available")
@@ -755,12 +917,15 @@ Mouse Actions:
 
             if np.any(unselected_mask):
                 print(f"DEBUG: Plotting {np.sum(unselected_mask)} unselected points")
-                self._ax.scatter(
+                self._ax.errorbar(
                     mjd[unselected_mask],
                     res_us[unselected_mask],
-                    c="blue",
-                    s=20,
+                    yerr=err[unselected_mask],
+                    fmt="o",
+                    markersize=4,
+                    capsize=3,
                     alpha=0.7,
+                    color="blue",
                     label=f"Unselected ({np.sum(unselected_mask)})",
                 )
                 print("DEBUG: Unselected points plotted successfully")
@@ -771,12 +936,15 @@ Mouse Actions:
             print("DEBUG: VISUAL UPDATE PIPELINE - Plotting selected TOAs")
             if np.any(selected_mask):
                 print(f"DEBUG: Plotting {np.sum(selected_mask)} selected points")
-                self._ax.scatter(
+                self._ax.errorbar(
                     mjd[selected_mask],
                     res_us[selected_mask],
-                    c="orange",
-                    s=40,
+                    yerr=err[selected_mask],
+                    fmt="o",
+                    markersize=6,
+                    capsize=4,
                     alpha=0.8,
+                    color="orange",
                     label=f"Selected ({np.sum(selected_mask)})",
                 )
                 print("DEBUG: Selected points plotted successfully")
@@ -796,6 +964,15 @@ Mouse Actions:
                 print("DEBUG: Adding legend for selected points")
                 self._ax.legend()
                 print("DEBUG: Legend added successfully")
+
+            # Restore zoom limits only if there was meaningful zoom
+            if has_meaningful_zoom:
+                print("DEBUG: VISUAL UPDATE PIPELINE - Restoring zoom limits")
+                self._ax.set_xlim(xlim)
+                self._ax.set_ylim(ylim)
+                print(f"DEBUG: Restored limits - x: {xlim}, y: {ylim}")
+            else:
+                print("DEBUG: VISUAL UPDATE PIPELINE - Using auto-scaling")
 
             # Debug plot state before canvas draw
             self._debug_plot_state("BEFORE CANVAS DRAW")
