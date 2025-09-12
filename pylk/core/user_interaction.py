@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 import subprocess
 
-logger = logging.getLogger(__name__)
+from .logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 def show_x11_error_message() -> None:
