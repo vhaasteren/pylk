@@ -4,14 +4,15 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from qtpy.QtCore import QObject, Signal
 
-logger = logging.getLogger(__name__)
+from pylk.core.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 # Try to import PINT, handle gracefully if not available
 try:

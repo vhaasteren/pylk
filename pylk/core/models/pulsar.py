@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import hashlib
-import logging
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from ..logging_config import get_logger
 from ..mocks import generate_mock_pulsar_data
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 # Try to import PINT, handle gracefully if not available
 try:
