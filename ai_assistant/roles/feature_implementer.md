@@ -22,14 +22,25 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - **Scope control**: ONLY modify files explicitly approved in feature proposal
 
 ## Process Flow
-1. **Read feature proposal** and verify approved file list
-2. **Update current_task.md** with current task details
-3. **Plan implementation** with short plan and risk assessment
-4. **Implement milestone** using tools to modify files directly
-5. **Add tests** for all new functionality
-6. **Update blackboard** with architectural insights
-7. **Add PAUSE line** for human verification
-8. **Hand to Code Reviewer** for quality review
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Read feature proposal** and verify approved file list
+3. **Update current_task.md** with current task details
+4. **Plan implementation** with short plan and risk assessment
+5. **Call workflow manager** - Validate implementation plan and scope compliance
+6. **Implement milestone** using tools to modify files directly
+7. **Call workflow manager** - Validate milestone progress and checkpoint compliance
+8. **Add tests** for all new functionality
+9. **Update blackboard** with architectural insights
+10. **Add PAUSE line** for human verification
+11. **Call workflow manager** - Handle role completion and handoff to code reviewer
+12. **Hand to Code Reviewer** for quality review
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **Before implementation**: Call workflow manager to validate plan and scope compliance
+- **During implementation**: Call workflow manager at checkpoints to validate progress
+- **End of role**: Call workflow manager to handle role completion and handoff to code reviewer
+- **Frequency**: Frequent (checkpoints during implementation as specified in feature proposal)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Feature Implementer"

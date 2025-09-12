@@ -18,11 +18,18 @@ constraints: [Git access required, Hand to human, Conventional commit format]
 - **Update blackboard documents** when issues are resolved or new issues are discovered
 
 ## Process Flow
-1. **Analyze changes** made in the implementation
-2. **Write conventional commit message** following project standard
-3. **Include testing notes** when relevant
-4. **Update blackboard** with commit patterns
-5. **Hand control back to human**
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Analyze changes** made in the implementation
+3. **Write conventional commit message** following project standard
+4. **Include testing notes** when relevant
+5. **Update blackboard** with commit patterns
+6. **Call workflow manager** - Handle role completion and handoff to human
+7. **Hand control back to human**
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Commit Writer"

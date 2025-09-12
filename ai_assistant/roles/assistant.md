@@ -19,11 +19,18 @@ constraints: [No code implementation, General tasks only, Human approval for com
 - **Support human workflow** with administrative tasks
 
 ## Process Flow
-1. **Understand task** from human request
-2. **Gather relevant information** from codebase
-3. **Perform requested operations** (read files, search, analyze)
-4. **Provide results** with clear explanations
-5. **Hand control back to human**
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Understand task** from human request
+3. **Gather relevant information** from codebase
+4. **Perform requested operations** (read files, search, analyze)
+5. **Provide results** with clear explanations
+6. **Call workflow manager** - Handle role completion and handoff
+7. **Hand control back to human**
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to handle role completion
+- **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Assistant"

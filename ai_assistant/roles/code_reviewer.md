@@ -18,13 +18,21 @@ constraints: [Review only, Hand to human or back to Feature Implementer]
 - **Check test coverage** and identify gaps
 
 ## Process Flow
-1. **Review implementation** against Definition of Done criteria
-2. **Identify BLOCKING issues** that prevent merge
-3. **Suggest improvements** for code quality
-4. **Check test coverage** and identify gaps
-5. **Decision point**:
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Review implementation** against Definition of Done criteria
+3. **Identify BLOCKING issues** that prevent merge
+4. **Suggest improvements** for code quality
+5. **Check test coverage** and identify gaps
+6. **Call workflow manager** - Determine next role based on review findings
+7. **Decision point**:
    - **BLOCKING issues**: Back to Feature Implementer
    - **No BLOCKING issues**: Hand control back to human
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to determine next role based on review findings
+- **Frequency**: Minimal (only start and end calls required)
+- **Multiple transitions**: Can transition to human OR feature_implementer based on findings
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Code Reviewer"
