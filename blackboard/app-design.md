@@ -199,25 +199,60 @@ Model Change → SignalAdapter → Adapter → GUI Component → Visual Update
 - **Rationale**: Enables multiple GUI implementations
 - **Trade-offs**: Some concepts (like signals) are inherently GUI-specific
 
-## Current Status
+## Intended Design Status
 
-### Implemented
-- ✅ Core PulsarModel with selection state
-- ✅ Qt adapters for models and controllers
-- ✅ Qt signal system implementation
-- ✅ PlkView with interaction handling
-- ✅ Basic plotting and user interaction
+### Core Architecture (Designed)
+- ✅ Core PulsarModel with selection state management
+- ✅ GUI-agnostic signal interface design
+- ✅ Adapter pattern for multi-GUI support
+- ✅ Clean separation of concerns (MVC pattern)
 
-### Issues
-- ❌ Signal chain not fully functional (GUI not receiving selection signals)
-- ❌ Visual updates not working for selection changes
-- ❌ Keyboard shortcuts not working
+### Qt Implementation (Designed)
+- ✅ QtPulsarModelAdapter for bridging core to Qt
+- ✅ QtSignalAdapter for Qt-specific signal handling
+- ✅ PlkView with comprehensive interaction handling
+- ✅ MainWindow with menu and dialog management
 
-### Next Steps
-- Debug signal chain connectivity
-- Fix GUI signal reception
-- Implement proper visual feedback
-- Test complete user interaction flow
+### Signal System Design (Intended)
+- ✅ Multi-layer signal abstraction for GUI independence
+- ✅ SignalInterface for generic signal operations
+- ✅ Qt-specific signal implementation via adapters
+- ✅ Loose coupling between core and GUI layers
+
+### Visual Update Design (Intended)
+- ✅ Reactive visual updates based on model state changes
+- ✅ Selection visualization with color/marker changes
+- ✅ Plot updates triggered by signal emissions
+- ✅ Canvas refresh operations for real-time feedback
+
+### User Interaction Design (Intended)
+- ✅ Mouse interactions: left-click select, right-click delete, drag area selection
+- ✅ Keyboard shortcuts: 'h' (help), 'k' (rescale), 'r' (reset), 'u' (unselect)
+- ✅ Visual feedback: selected points highlighted, selection rectangles drawn
+- ✅ Real-time updates: immediate visual response to user actions
+
+## Current Issues
+
+### Signal System Issues
+- **Status**: Partially resolved
+- **Details**: Signal chain is functional in tests but GUI integration has issues
+- **Evidence**: Tests pass but real GUI shows no visual updates
+
+### Visual Update Pipeline Issues
+- **Status**: Functionally working in tests
+- **Details**: Signal chain and visual update pipeline work correctly in test environment
+- **Evidence**: Comprehensive tests show signals being received and plots being updated
+- **Root Cause**: Potential issue with real GUI environment or user interaction flow
+
+### User Interaction Issues
+- **Status**: Partially resolved
+- **Details**: Mouse events work, keyboard events work, but visual feedback missing
+- **Evidence**: Debug logs show events but no visual changes
+
+### Debugging Status
+- **Status**: Milestone 4 completed
+- **Details**: Signal chain and visual update pipeline verified working in tests
+- **Next Steps**: Investigate real GUI environment differences from test environment
 
 ## Future Considerations
 

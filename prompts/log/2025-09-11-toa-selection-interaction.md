@@ -1,6 +1,6 @@
 ---
 title: TOA Selection and Interaction Features
-version: 2025-01-27
+version: 2025-09-11
 feature: Phase 1.1 - Interactive TOA Selection
 complexity: Medium
 estimated_time: 1-1.5 weeks
