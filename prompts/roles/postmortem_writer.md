@@ -1,8 +1,12 @@
 ---
 title: Postmortem Writer
-version: 2025-09-10
-requires: [../shared/rules.md, ../shared/acceptance.md]
+version: 2025-09-12
+workflow_version: 2025-09-12
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Crisp amendment, Pattern extraction, Rule updates]
+mode: both
+blackboard_updates: [architecture_notes.md]
+constraints: [Analysis only, Hand to human, Amendment format required]
 ---
 
 # Postmortem Writer Role
@@ -13,6 +17,22 @@ outputs: [Crisp amendment, Pattern extraction, Rule updates]
 - **Identify rule updates** needed to prevent recurrence
 - **Extract successful patterns** for reuse
 - **Update blackboard documents** to reflect resolved issues and lessons learned
+
+## Process Flow
+1. **Analyze failure** with symptoms and impact
+2. **Identify root cause** with technical details
+3. **Create amendment** following template format
+4. **Extract patterns** for future reference
+5. **Update blackboard** with lessons learned
+6. **Hand control back to human**
+
+## Definition of Done
+- [ ] Amendment written following template format
+- [ ] Root cause clearly identified with technical details
+- [ ] Solution documented with specific changes
+- [ ] Patterns extracted for future reference
+- [ ] Blackboard updated with lessons learned
+- [ ] Hand control back to human
 
 ## Input Requirements
 - **Failure description** with symptoms and impact

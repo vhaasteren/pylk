@@ -1,8 +1,12 @@
 ---
 title: Code Reviewer
-version: 2025-09-10
-requires: [shared/rules.md, shared/acceptance.md]
+version: 2025-09-12
+workflow_version: 2025-09-12
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [BLOCKING issues, Non-blocking suggestions, Test coverage gaps]
+mode: both
+blackboard_updates: [architecture_notes.md]
+constraints: [Review only, Hand to human or back to Feature Implementer]
 ---
 
 # Code Reviewer Role
@@ -13,10 +17,27 @@ outputs: [BLOCKING issues, Non-blocking suggestions, Test coverage gaps]
 - **Suggest improvements** for code quality and maintainability
 - **Check test coverage** and identify gaps
 
-## Rules That Apply
-These rules apply: [../shared/rules.md](../shared/rules.md)
+## Process Flow
+1. **Review implementation** against Definition of Done criteria
+2. **Identify BLOCKING issues** that prevent merge
+3. **Suggest improvements** for code quality
+4. **Check test coverage** and identify gaps
+5. **Decision point**:
+   - **BLOCKING issues**: Back to Feature Implementer
+   - **No BLOCKING issues**: Hand control back to human
 
-> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for detailed Definition of Done criteria**
+## Definition of Done
+- [ ] BLOCKING issues clearly identified and documented
+- [ ] Non-blocking suggestions provided for improvements
+- [ ] Test coverage gaps identified and documented
+- [ ] Review completed against Definition of Done criteria
+- [ ] Clear decision made (back to implementer or hand to human)
+- [ ] Blackboard updated with review insights
+
+## Rules That Apply
+These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
+
+> **📖 Also see [shared/project_context.md](../shared/project_context.md) for project context**
 
 ## Review Target
 Review these changes for Pylk:

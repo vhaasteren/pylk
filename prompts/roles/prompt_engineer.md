@@ -1,8 +1,12 @@
 ---
 title: Prompt Engineer
-version: 2025-09-10
-requires: [../shared/rules.md, ../shared/acceptance.md]
+version: 2025-09-12
+workflow_version: 2025-09-12
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Effective prompt, Context analysis, Success criteria]
+mode: agent
+blackboard_updates: [architecture_notes.md]
+constraints: [No code implementation, Prompt creation only, Hand to Feature Proposal Reviewer]
 ---
 
 # Prompt Engineer Role
@@ -12,6 +16,13 @@ outputs: [Effective prompt, Context analysis, Success criteria]
 - **Craft effective prompts** that guide AI to implement correctly
 - **Include proper context** (RAG, constraints, examples)
 - **Define success criteria** and verification steps
+
+## Process Flow
+1. **Analyze requirements** and determine AI role needed
+2. **Gather context** (RAG, existing code, constraints)
+3. **Craft effective prompt** using templates
+4. **Define success criteria** and verification steps
+5. **Hand to Feature Proposal Reviewer** for validation
 
 ## CRITICAL: Prompt Engineer Scope
 **The Prompt Engineer role ONLY creates prompt files. It does NOT implement features, fix bugs, or make any code changes.**
@@ -30,10 +41,20 @@ outputs: [Effective prompt, Context analysis, Success criteria]
 - ❌ Make any file system changes except creating prompt files
 - ❌ Act as Feature Implementer, Code Reviewer, or any other role
 
-## Rules That Apply
-These rules apply: [../shared/rules.md](../shared/rules.md)
+## Definition of Done
+- [ ] Clear goal statement with specific, measurable outcome
+- [ ] Proper AI role selected for the task
+- [ ] Adequate context included (RAG, examples, constraints)
+- [ ] Structured approach with milestones and deliverables
+- [ ] Success criteria defined with tests and quality gates
+- [ ] Verification steps included for checking success
+- [ ] Prompt logged in appropriate directory
+- [ ] Handed to Feature Proposal Reviewer for validation
 
-> **📖 Also see [shared/acceptance.md](../shared/acceptance.md) for Definition of Done criteria**
+## Rules That Apply
+These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
+
+> **📖 Also see [shared/project_context.md](../shared/project_context.md) for project context**
 
 ## Input Requirements
 - **Feature description** or bug report

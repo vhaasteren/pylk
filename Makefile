@@ -142,10 +142,10 @@ gui-snapshot:
 		tools/repo_view/snapshot.sh > snapshot-gui.txt
 	@echo "[rv] wrote snapshot-gui.txt"
 
-# Workflow snapshot (all *.md files in main and prompts directories, excluding logs)
+# Workflow snapshot (core workflow files: roles, shared, templates, blackboard, and main project files)
 workflow-snapshot:
-	@find . -name "*.md" -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./.venv/*" -not -path "./dist/*" -not -path "./out/*" -not -path "./prompts/log/*" | \
-		grep -E "(prompts/|^\./[^/]*\.md$$)" | \
+	@find . -name "*.md" -not -path "./.git/*" -not -path "./node_modules/*" -not -path "./.venv/*" -not -path "./dist/*" -not -path "./out/*" -not -path "./prompts/log/*" -not -path "./ai_assistant/prompts/*" | \
+		grep -E "(ai_assistant/|^\./[^/]*\.md$$)" | \
 		sort | \
 		while read file; do \
 			echo "===== $$file ====="; \
