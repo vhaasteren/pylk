@@ -36,6 +36,9 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - **When handing to Code Reviewer**: Explicitly state "Handing to Code Reviewer"
 - **When handing to human**: Explicitly state "Handing control back to human"
 
+## CRITICAL: Agent Mode Requirement
+**This role REQUIRES agent mode to modify files. If agent mode is not available, ABORT and ask human to enable agent mode.**
+
 ## Current Task Management
 - **Update current_task.md** when starting work on a task
 - **Delete current_task.md** when taking on a fresh role (new task/feature)

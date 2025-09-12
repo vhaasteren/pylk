@@ -28,6 +28,9 @@ constraints: [Git access required, Hand to human, Conventional commit format]
 - **When taking on this role**: Announce "Taking on role of: Commit Writer"
 - **When handing to human**: Explicitly state "Handing control back to human"
 
+## CRITICAL: Agent Mode Requirement
+**This role REQUIRES agent mode to create commit messages. If agent mode is not available, ABORT and ask human to enable agent mode.**
+
 ## Definition of Done
 - [ ] Conventional commit message written following project standard
 - [ ] Type, scope, and description properly formatted

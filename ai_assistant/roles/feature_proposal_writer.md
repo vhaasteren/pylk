@@ -30,6 +30,9 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 - **When handing to Feature Proposal Reviewer**: Explicitly state "Handing to Feature Proposal Reviewer"
 - **When handing to human**: Explicitly state "Handing control back to human"
 
+## CRITICAL: Agent Mode Requirement
+**This role REQUIRES agent mode to create proposal files. If agent mode is not available, ABORT and ask human to enable agent mode.**
+
 ## Current Task Management
 - **Update current_task.md** when starting work on a task
 - **Delete current_task.md** when taking on a fresh role (new task/feature)

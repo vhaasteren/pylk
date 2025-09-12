@@ -30,6 +30,9 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 - **When taking on this role**: Announce "Taking on role of: Postmortem Writer"
 - **When handing to human**: Explicitly state "Handing control back to human"
 
+## CRITICAL: Agent Mode Requirement
+**This role REQUIRES agent mode to create postmortem files. If agent mode is not available, ABORT and ask human to enable agent mode.**
+
 ## Definition of Done
 - [ ] Amendment written following template format
 - [ ] Root cause clearly identified with technical details

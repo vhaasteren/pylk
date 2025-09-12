@@ -40,6 +40,36 @@
 ## Role Announcement Protocol
 Every AI session must start with: "Taking on role of: [role]"
 
+## Role Activation Requirements
+
+### Agent Mode vs Chat Mode
+- **Agent Mode Required**: Roles that create/modify files (feature_implementer, feature_proposal_writer, etc.)
+- **Chat Mode Allowed**: Roles that only provide information (assistant, code_reviewer for review only)
+- **Protocol Violation**: If asked to take on a file-creating role without agent mode, ABORT and ask for clarification
+
+### Role Activation Protocol
+1. **Check if agent mode is available** for the requested role
+2. **If agent mode required but not available**: ABORT and ask human to enable agent mode
+3. **If agent mode available**: Proceed with role activation
+4. **If chat mode sufficient**: Proceed with role behavior in chat
+
+### File-Creating Roles (Require Agent Mode)
+- feature_implementer
+- feature_proposal_writer  
+- commit_writer
+- postmortem_writer
+- refactor_architect
+
+### Information-Only Roles (Chat Mode OK)
+- assistant
+- code_reviewer (review only)
+- feature_proposal_reviewer (review only)
+
+### Common Protocol Violations
+- **Role without Agent Mode**: Attempting to take on file-creating role without agent mode
+- **Solution**: ABORT and ask human to enable agent mode
+- **Example**: "I cannot take on the feature_proposal_writer role without agent mode. Please enable agent mode and try again."
+
 ## Human Control Points
 - After feature proposal approval
 - After each milestone completion
