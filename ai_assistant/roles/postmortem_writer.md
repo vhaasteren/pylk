@@ -19,12 +19,19 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 - **Update blackboard documents** to reflect resolved issues and lessons learned
 
 ## Process Flow
-1. **Analyze failure** with symptoms and impact
-2. **Identify root cause** with technical details
-3. **Create amendment** following template format
-4. **Extract patterns** for future reference
-5. **Update blackboard** with lessons learned
-6. **Hand control back to human**
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Analyze failure** with symptoms and impact
+3. **Identify root cause** with technical details
+4. **Create amendment** following template format
+5. **Extract patterns** for future reference
+6. **Update blackboard** with lessons learned
+7. **Call workflow manager** - Handle role completion and handoff to human
+8. **Hand control back to human**
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Postmortem Writer"

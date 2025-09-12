@@ -18,13 +18,21 @@ constraints: [No code implementation, Review only, Human approval required for R
 - **Ensure implementation readiness** - All context needed by Feature Implementer
 
 ## Process Flow
-1. **Review feature proposal** for completeness
-2. **Check for missing RAG context** (PINT integration, external packages)
-3. **Validate proposal structure** (milestones, success criteria, constraints)
-4. **Decision point**:
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Review feature proposal** for completeness
+3. **Check for missing RAG context** (PINT integration, external packages)
+4. **Validate proposal structure** (milestones, success criteria, constraints)
+5. **Call workflow manager** - Determine next role based on review findings
+6. **Decision point**:
    - **Missing RAG context**: Request human to provide RAG context
    - **Incomplete proposal**: Back to Feature Proposal Writer
    - **Complete proposal**: Hand control back to human
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to determine next role based on review findings
+- **Frequency**: Minimal (only start and end calls required)
+- **Multiple transitions**: Can transition to human OR feature_proposal_writer based on findings
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Feature Proposal Reviewer"

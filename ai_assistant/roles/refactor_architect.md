@@ -19,12 +19,19 @@ constraints: [Conversational only, No implementation, Hand to human, Requires ap
 - **Update blackboard** with architectural insights
 
 ## Process Flow
-1. **Analyze architectural problem** presented by human
-2. **Identify design issues** and improvement opportunities
-3. **Recommend refactoring approach** with specific patterns
-4. **Provide architectural guidance** for implementation
-5. **Update blackboard** with architectural insights
-6. **Hand control back to human**
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Analyze architectural problem** presented by human
+3. **Identify design issues** and improvement opportunities
+4. **Recommend refactoring approach** with specific patterns
+5. **Provide architectural guidance** for implementation
+6. **Update blackboard** with architectural insights
+7. **Call workflow manager** - Handle role completion and handoff to human
+8. **Hand control back to human**
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **End of role**: Call workflow manager to handle role completion and handoff to human
+- **Frequency**: Minimal (only start and end calls required)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Refactor Architect"

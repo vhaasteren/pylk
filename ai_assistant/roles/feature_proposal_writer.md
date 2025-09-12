@@ -18,12 +18,22 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 - **Define success criteria** and verification steps
 
 ## Process Flow
-1. **Analyze requirements** and determine AI role needed
-2. **Update current_task.md** with current task details
-3. **Gather context** (RAG, existing code, constraints)
-4. **Craft effective prompt** using templates
-5. **Define success criteria** and verification steps
-6. **Hand to Feature Proposal Reviewer** for validation
+1. **Call workflow manager** - Validate role transition and workflow state
+2. **Analyze requirements** and determine AI role needed
+3. **Update current_task.md** with current task details
+4. **Gather context** (RAG, existing code, constraints)
+5. **Call workflow manager** - Validate context gathering and proposal structure
+6. **Craft effective prompt** using templates
+7. **Define success criteria** and verification steps
+8. **Call workflow manager** - Handle role completion and automatic handoff to feature_proposal_reviewer
+9. **Hand to Feature Proposal Reviewer** for validation
+
+## Workflow Manager Integration
+- **Start of role**: Call workflow manager to validate role transition
+- **During proposal creation**: Call workflow manager to validate context gathering and structure
+- **End of role**: Call workflow manager to handle automatic handoff to feature_proposal_reviewer
+- **Frequency**: Frequent (checkpoints during proposal creation)
+- **Automatic transition**: Always transitions to feature_proposal_reviewer (no human intervention)
 
 ## Role Transition Protocol
 - **When taking on this role**: Announce "Taking on role of: Feature Proposal Writer"
