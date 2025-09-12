@@ -9,6 +9,13 @@ This project provides a complete development environment for PINT GUI developmen
 - PINT pulsar timing library
 - X11 forwarding for GUI applications on macOS
 - All necessary dependencies pre-installed
+- AI-assisted development workflow
+
+## Documentation
+
+- **[docs/](./docs/)** - Project documentation and notes
+- **[ai_assistant/](./ai_assistant/)** - AI assistant system documentation
+- **[CHANGELOG.md](./CHANGELOG.md)** - Project changelog
 
 ## Prerequisites
 
