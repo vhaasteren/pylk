@@ -13,11 +13,12 @@ PAUSE: Milestone complete. Run `make fast` to verify, then continue.
 
 ### PAUSE Line Process
 1. **Complete milestone** - Implement all planned changes
-2. **Run verification** - `make fast` to check for errors
-3. **Add PAUSE line** - Exact text as specified
-4. **Provide summary** - Use milestone summary format
-5. **STOP AND WAIT** - Do not continue until human approval
-6. **Wait for human** - Human must test and approve before continuing
+2. **Call workflow manager** - Validate milestone completion
+3. **Run verification** - `make fast` to check for errors
+4. **Add PAUSE line** - Exact text as specified
+5. **Provide summary** - Use milestone summary format
+6. **STOP AND WAIT** - Do not continue until human approval
+7. **Wait for human** - Human must test and approve before continuing
 
 ### Human Verification Steps
 1. **Run `make fast`** - Verify no errors

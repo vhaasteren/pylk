@@ -30,8 +30,16 @@
 - Index-based access to prevent context flooding
 - Knowledge fragments for architectural hints
 - **current_task.md** - Tracks current task (deleted on fresh role or task completion)
+- **current_workflow.md** - Tracks workflow state and role transitions (managed by workflow manager)
 
-### 6. Fresh Role vs Continuation
+### 6. Workflow Manager System
+- **Central coordination** of all role transitions
+- **Persistent state management** via current_workflow.md
+- **Protocol violation detection** with immediate human handoff
+- **Automatic role transitions** (e.g., feature_proposal_writer → feature_proposal_reviewer)
+- **Frequent checkpoint validation** for complex roles
+
+### 7. Fresh Role vs Continuation
 - **Fresh Role**: Human gives AI control for a NEW task/feature (not a fix/comment)
 - **Continuation**: AI continues working on current task (fixes, reviews, refinements)
 - **current_task.md** is deleted when taking on a fresh role
@@ -52,6 +60,7 @@ Every AI session must start with: "Taking on role of: [role]"
 2. **If agent mode required but not available**: ABORT and ask human to enable agent mode
 3. **If agent mode available**: Proceed with role activation
 4. **If chat mode sufficient**: Proceed with role behavior in chat
+5. **CRITICAL**: All role activations must go through workflow manager for validation
 
 ### File-Creating Roles (Require Agent Mode)
 - feature_implementer
@@ -59,6 +68,7 @@ Every AI session must start with: "Taking on role of: [role]"
 - commit_writer
 - postmortem_writer
 - refactor_architect
+- workflow_manager
 
 ### Information-Only Roles (Chat Mode OK)
 - assistant
@@ -70,9 +80,31 @@ Every AI session must start with: "Taking on role of: [role]"
 - **Solution**: ABORT and ask human to enable agent mode
 - **Example**: "I cannot take on the feature_proposal_writer role without agent mode. Please enable agent mode and try again."
 
+## Workflow Manager Requirements
+
+### Mandatory Workflow Manager Calls
+- **All roles** must call workflow manager at start and end
+- **Complex roles** (feature_implementer) must call workflow manager at checkpoints
+- **Simple roles** (commit_writer) only call at start and end
+- **Protocol violations** trigger immediate human handoff with debug message
+
+### Automatic Role Transitions
+- **feature_proposal_writer** → **feature_proposal_reviewer** (automatic, no human intervention)
+- **feature_proposal_reviewer** → **human** (for approval/rejection)
+- **feature_implementer** → **code_reviewer** (after milestone completion)
+- **code_reviewer** → **human** OR **feature_implementer** (based on review findings)
+- **commit_writer** → **human** (after commit message creation)
+
+### Protocol Violation Handling
+- **Detection**: Any deviation from workflow rules
+- **Response**: Immediate handoff to human with debug message
+- **Message Format**: "DEBUG: Protocol violation detected. Workflow implementation needs improvement."
+- **Action**: Human must resolve violation before continuing
+
 ## Human Control Points
 - After feature proposal approval
 - After each milestone completion
 - After code review completion
 - After postmortem analysis
 - After commit message creation
+- After protocol violations detected
