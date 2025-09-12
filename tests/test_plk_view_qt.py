@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from pylk.widgets.plk_view import PlkView
+from pylk.gui.qt.widgets.plk_view import PlkView
 
 
 @pytest.fixture

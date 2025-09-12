@@ -29,9 +29,14 @@ class PlkView(QWidget):
     """Matplotlib-based view for displaying pulsar data plots using Qt adapters."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        print("DEBUG: PlkView.__init__ called")
         super().__init__(parent)
         self._model: QtPulsarModelAdapter | None = None
+        print("DEBUG: Setting up UI")
         self._setup_ui()
+        print("DEBUG: Setting up interaction")
+        self._setup_interaction()
+        print("DEBUG: PlkView.__init__ completed")
 
     def _setup_ui(self) -> None:
         """Set up the UI components."""
@@ -65,6 +70,33 @@ class PlkView(QWidget):
 
         # Set size policy for the widget itself
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+
+    def _setup_interaction(self) -> None:
+        """Set up matplotlib event handlers for interaction."""
+        print("DEBUG: _setup_interaction called")
+        # Constants from reference implementation
+        self._click_dist = 0.0005  # Distance threshold for point selection
+
+        # Interaction state
+        self._drag_start = None
+        self._drag_rectangle = None
+        self._is_dragging = False
+
+        # Connect matplotlib events
+        print("DEBUG: Connecting matplotlib events")
+        self._canvas.mpl_connect("button_press_event", self._on_click)
+        self._canvas.mpl_connect("button_release_event", self._on_release)
+        self._canvas.mpl_connect("motion_notify_event", self._on_motion)
+        self._canvas.mpl_connect("key_press_event", self._on_key_press)
+        print("DEBUG: Matplotlib events connected")
+
+        # Set focus policy to receive key events
+        from qtpy.QtCore import Qt
+
+        print("DEBUG: Setting focus policy to StrongFocus")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        print(f"DEBUG: Focus policy set, current focus: {self.hasFocus()}")
+        print("DEBUG: _setup_interaction completed")
 
     def showEvent(self, event: QEvent) -> None:
         """Ensure proper sizing when the widget is shown."""
@@ -107,28 +139,42 @@ class PlkView(QWidget):
             except (AttributeError, TypeError):
                 pass
 
+        print(f"DEBUG: set_model called with model: {model is not None}")
         self._model = model
 
         if self._model and hasattr(self._model, "residualsChanged"):
+            print("DEBUG: Connecting to residualsChanged signal")
             self._model.residualsChanged.connect(self.on_residuals_changed)
 
-            # If model already has residuals data, plot it immediately
-            if (
-                hasattr(self._model, "residuals")
-                and getattr(self._model, "residuals", None) is not None
-            ):
-                self._plot_current_residuals()
+        if self._model and hasattr(self._model, "selectionChanged"):
+            print("DEBUG: Connecting to selectionChanged signal")
+            self._model.selectionChanged.connect(self._on_selection_changed)
+        else:
+            print("DEBUG: No selectionChanged signal available on model")
+
+        # If model already has residuals data, plot it immediately
+        if self._model and (
+            hasattr(self._model, "residuals")
+            and getattr(self._model, "residuals", None) is not None
+        ):
+            print("DEBUG: set_model - model has residuals, plotting immediately")
+            self._plot_current_residuals()
+        else:
+            print("DEBUG: set_model - model has no residuals yet")
 
     def _plot_current_residuals(self) -> None:
         """Plot current residuals from the connected model."""
+        print("DEBUG: _plot_current_residuals called")
         if (
             not self._model
             or not hasattr(self._model, "residuals")
             or self._model.residuals is None
         ):
+            print("DEBUG: _plot_current_residuals - model/residuals not available")
             return
 
         try:
+            print("DEBUG: _plot_current_residuals - extracting data")
             # Extract data from the model's residuals and TOAs
             mjd = self._model.toas.get_mjds().value
             res_us = self._model.residuals.time_resids.to("us").value
@@ -136,12 +182,18 @@ class PlkView(QWidget):
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
 
+            print(
+                f"DEBUG: _plot_current_residuals - data extracted: mjd={len(mjd)}, res={len(res_us)}, err={len(err_us)}"
+            )
+
             payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
 
             # Use the existing plotting method
+            print("DEBUG: _plot_current_residuals - calling on_residuals_changed")
             self.on_residuals_changed(payload)
 
         except Exception as e:
+            print(f"DEBUG: _plot_current_residuals - exception: {e}")
             logger.error(f"Failed to plot current residuals: {e}", exc_info=True)
             self._show_error_plot(str(e))
 
@@ -152,7 +204,9 @@ class PlkView(QWidget):
         Args:
             payload: Dictionary with keys: mjd, res, err, rms_us, n
         """
+        print(f"DEBUG: on_residuals_changed called with payload: {payload is not None}")
         if not payload or not isinstance(payload, dict):
+            print("DEBUG: on_residuals_changed - invalid payload, clearing plot")
             self._clear_plot()
             return
 
@@ -188,9 +242,11 @@ class PlkView(QWidget):
                 return
 
             # Clear previous plot
+            print("DEBUG: on_residuals_changed - clearing plot and plotting data")
             self._ax.clear()
 
             # Plot with error bars
+            print(f"DEBUG: on_residuals_changed - plotting {len(mjd)} points")
             self._ax.errorbar(
                 mjd,
                 res,
@@ -212,13 +268,44 @@ class PlkView(QWidget):
             self._ax.legend()
 
             # Refresh the canvas
+            print("DEBUG: on_residuals_changed - drawing canvas")
             self._canvas.draw()
+            print("DEBUG: on_residuals_changed - canvas drawn")
 
             logger.info(f"Updated plot with {n} residuals, RMS = {rms_us:.2f} μs")
 
         except Exception as e:
             logger.error(f"Failed to update plot: {e}", exc_info=True)
             self._show_error_plot(str(e))
+
+    @Slot(object)
+    def _on_selection_changed(self, selected_mask) -> None:
+        """Handle selection changes and update the plot.
+
+        Args:
+            selected_mask: Boolean array indicating which TOAs are selected
+        """
+        print(
+            f"DEBUG: GUI received selection changed signal with {np.sum(selected_mask) if isinstance(selected_mask, np.ndarray) else 'non-array'} selected TOAs"
+        )
+        print("DEBUG: GUI updating plot with selection")
+
+        if not isinstance(selected_mask, np.ndarray):
+            print(f"DEBUG: GUI - invalid selection mask type: {type(selected_mask)}")
+            return
+
+        if not self._model:
+            print("DEBUG: GUI - no model available for selection update")
+            return
+
+        # Get current residuals data
+        residuals = getattr(self._model, "residuals", None)
+        if not residuals or not isinstance(residuals, dict):
+            print("DEBUG: GUI - no residuals data available for selection update")
+            return
+
+        # Update the plot with selection
+        self._update_plot_with_selection(selected_mask, residuals)
 
     def _clear_plot(self) -> None:
         """Clear the current plot."""
@@ -278,3 +365,269 @@ class PlkView(QWidget):
 
         except Exception as e:
             logger.error(f"Failed to save plot: {e}", exc_info=True)
+
+    def _on_click(self, event) -> None:
+        """Handle mouse click events."""
+        print(
+            f"DEBUG: Click event - button={event.button}, inaxes={event.inaxes}, model_loaded={self._model.is_loaded if self._model else False}"
+        )
+
+        if not self._model or not self._model.is_loaded:
+            print("DEBUG: No model or model not loaded, returning")
+            return
+
+        if event.inaxes != self._ax:
+            print("DEBUG: Click not in axes, returning")
+            return
+
+        if event.button == 1:  # Left click
+            print(f"DEBUG: Left click at ({event.xdata}, {event.ydata})")
+            # Ensure the widget has focus for keyboard events
+            print(f"DEBUG: Before setFocus - focus: {self.hasFocus()}")
+            self.setFocus()
+            print(f"DEBUG: After setFocus - focus: {self.hasFocus()}")
+            self._drag_start = (event.xdata, event.ydata)
+            self._is_dragging = False
+        elif event.button == 3:  # Right click
+            print(f"DEBUG: Right click at ({event.xdata}, {event.ydata})")
+            # Right click for deletion - first select the TOA, then delete it
+            index = self._coord_to_point(event.xdata, event.ydata)
+            print(f"DEBUG: Coord to point returned index: {index}")
+            if index is not None:
+                # Select the TOA first
+                self._model.toggle_selection(index)
+                # Then delete all selected TOAs
+                self._model.delete_selected_toas()
+
+    def _on_release(self, event) -> None:
+        """Handle mouse release events."""
+        if not self._model or not self._model.is_loaded:
+            return
+
+        if event.inaxes != self._ax:
+            return
+
+        if event.button == 1:  # Left click
+            print(
+                f"DEBUG: Release - is_dragging={self._is_dragging}, drag_start={self._drag_start}"
+            )
+            if self._is_dragging and self._drag_start:
+                # Area selection
+                print("DEBUG: Area selection")
+                x_min, x_max = min(self._drag_start[0], event.xdata), max(
+                    self._drag_start[0], event.xdata
+                )
+                y_min, y_max = min(self._drag_start[1], event.ydata), max(
+                    self._drag_start[1], event.ydata
+                )
+                self._model.select_area(x_min, x_max, y_min, y_max)
+                self._clear_selection_rectangle()
+            elif self._drag_start:
+                # Single point selection
+                print("DEBUG: Single point selection")
+                index = self._coord_to_point(event.xdata, event.ydata)
+                if index is not None:
+                    self._model.toggle_selection(index)
+            else:
+                print("DEBUG: No drag_start, no selection")
+
+            self._drag_start = None
+            self._is_dragging = False
+
+    def _on_motion(self, event) -> None:
+        """Handle mouse motion events."""
+        if not self._model or not self._model.is_loaded:
+            return
+
+        if event.inaxes != self._ax and self._drag_start:
+            return
+
+        if self._drag_start and event.button == 1:
+            print(f"DEBUG: Motion - setting is_dragging=True, drag_start={self._drag_start}")
+            self._is_dragging = True
+            # Draw selection rectangle
+            self._draw_selection_rectangle(
+                self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
+            )
+
+    def _on_key_press(self, event) -> None:
+        """Handle keyboard events."""
+        print(
+            f"DEBUG: _on_key_press called - key='{event.key}', inaxes={event.inaxes}, model_loaded={self._model.is_loaded if self._model else False}, focus={self.hasFocus()}"
+        )
+        print(
+            f"DEBUG: _on_key_press - event type: {type(event)}, event name: {event.name if hasattr(event, 'name') else 'no name'}"
+        )
+
+        if not self._model or not self._model.is_loaded:
+            print("DEBUG: _on_key_press - model not loaded, returning")
+            return
+
+        key = event.key.lower()
+        print(f"DEBUG: Processing key: '{key}'")
+
+        if key == "r":
+            print("DEBUG: Reset key pressed")
+            # Reset selection and plot
+            self._model.clear_selection()
+            self._model.compute_prefit_residuals()
+        elif key == "u":
+            print("DEBUG: Unselect key pressed")
+            # Unselect all TOAs
+            self._model.clear_selection()
+        elif key == "k":
+            print("DEBUG: Rescale key pressed")
+            # Rescale axes
+            self._ax.relim()
+            self._ax.autoscale()
+            self._canvas.draw()
+        elif key == "h":
+            print("DEBUG: Help key pressed")
+            # Show help
+            self._show_help()
+
+    def _coord_to_point(self, x: float, y: float) -> int | None:
+        """Convert click coordinates to TOA index."""
+        if not self._model or not self._model.is_loaded:
+            print(
+                f"DEBUG: _coord_to_point - model not loaded: {self._model is None}, {self._model.is_loaded if self._model else 'N/A'}"
+            )
+            return None
+
+        try:
+            print(
+                f"DEBUG: _coord_to_point - model has toas: {hasattr(self._model, 'toas')}, residuals: {hasattr(self._model, 'residuals')}"
+            )
+            if not hasattr(self._model, "toas") or not hasattr(self._model, "residuals"):
+                print("DEBUG: _coord_to_point - missing toas or residuals")
+                return None
+
+            mjd = self._model.toas.get_mjds().value
+            res_us = self._model.residuals.time_resids.to("us").value
+            print(f"DEBUG: _coord_to_point - data lengths: mjd={len(mjd)}, res={len(res_us)}")
+
+            # Get current axis limits for distance calculation
+            xlim = self._ax.get_xlim()
+            ylim = self._ax.get_ylim()
+
+            # Calculate normalized distance
+            dist = ((mjd - x) / (xlim[1] - xlim[0])) ** 2 + (
+                (res_us - y) / (ylim[1] - ylim[0])
+            ) ** 2
+            min_idx = np.argmin(dist)
+
+            if dist[min_idx] < self._click_dist:
+                return min_idx
+            else:
+                return None
+
+        except Exception as e:
+            logger.error(f"Failed to convert coordinates to point: {e}")
+            return None
+
+    def _draw_selection_rectangle(self, x1: float, y1: float, x2: float, y2: float) -> None:
+        """Draw selection rectangle during drag."""
+        if self._drag_rectangle:
+            self._drag_rectangle.remove()
+
+        import matplotlib.pyplot as plt
+
+        self._drag_rectangle = self._ax.add_patch(
+            plt.Rectangle(
+                (min(x1, x2), min(y1, y2)),
+                abs(x2 - x1),
+                abs(y2 - y1),
+                fill=False,
+                edgecolor="gray",
+                alpha=0.5,
+                linestyle="--",
+            )
+        )
+        self._canvas.draw()
+
+    def _clear_selection_rectangle(self) -> None:
+        """Remove selection rectangle."""
+        if self._drag_rectangle:
+            self._drag_rectangle.remove()
+            self._drag_rectangle = None
+            self._canvas.draw()
+
+    def _show_help(self) -> None:
+        """Show help text for keyboard shortcuts."""
+        help_text = """
+Keyboard Shortcuts:
+  r - Reset selection and plot
+  u - Unselect all TOAs
+  k - Rescale axes
+  h - Show this help
+
+Mouse Actions:
+  Left click - Select/deselect TOA
+  Right click - Delete selected TOAs
+  Click and drag - Select area
+        """
+        logger.info(help_text)
+
+    def _update_plot_with_selection(self, selected_mask: np.ndarray, residuals: dict) -> None:
+        """Update the plot to show selected/unselected TOAs with different colors."""
+        print(
+            f"DEBUG: _update_plot_with_selection called with {np.sum(selected_mask)} selected TOAs"
+        )
+
+        if not self._model or not self._model.is_loaded:
+            print("DEBUG: _update_plot_with_selection - model not loaded")
+            return
+
+        try:
+            # Clear the current plot
+            self._ax.clear()
+
+            # Get the data from residuals dict
+            mjd = residuals.get("mjd", [])
+            res_us = residuals.get("res", [])
+
+            if len(mjd) == 0 or len(res_us) == 0:
+                print("DEBUG: _update_plot_with_selection - no data available")
+                return
+            print(
+                f"DEBUG: Plotting with selection mask: {np.sum(selected_mask)}/{len(selected_mask)} selected"
+            )
+
+            # Plot unselected TOAs in blue
+            unselected_mask = ~selected_mask
+            if np.any(unselected_mask):
+                self._ax.scatter(
+                    mjd[unselected_mask],
+                    res_us[unselected_mask],
+                    c="blue",
+                    s=20,
+                    alpha=0.7,
+                    label=f"Unselected ({np.sum(unselected_mask)})",
+                )
+
+            # Plot selected TOAs in orange (larger markers)
+            if np.any(selected_mask):
+                self._ax.scatter(
+                    mjd[selected_mask],
+                    res_us[selected_mask],
+                    c="orange",
+                    s=40,
+                    alpha=0.8,
+                    label=f"Selected ({np.sum(selected_mask)})",
+                )
+
+            # Set labels and title
+            self._ax.set_xlabel("MJD")
+            self._ax.set_ylabel("Residual (μs)")
+            self._ax.grid(True, alpha=0.3)
+            self._ax.set_title(f"TOA Residuals - {np.sum(selected_mask)}/{len(mjd)} selected")
+
+            # Add legend if there are selections
+            if np.any(selected_mask):
+                self._ax.legend()
+
+            # Redraw the canvas
+            self._canvas.draw()
+
+        except Exception as e:
+            logger.error(f"Failed to update plot with selection: {e}", exc_info=True)

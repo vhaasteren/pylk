@@ -108,6 +108,9 @@ class MainWindow(QMainWindow):
         self.act_toggle_right_dock.triggered.connect(self._toggle_right_dock)
 
         # Help
+        self.act_keyboard_shortcuts = QAction("&Keyboard Shortcuts", self)
+        self.act_keyboard_shortcuts.triggered.connect(self._on_keyboard_shortcuts)
+
         self.act_about = QAction("&About Pylk", self)
         self.act_about.triggered.connect(self._on_about)
 
@@ -130,6 +133,8 @@ class MainWindow(QMainWindow):
         m_view.addAction(self.act_toggle_right_dock)
 
         m_help = self.menuBar().addMenu("&Help")
+        m_help.addAction(self.act_keyboard_shortcuts)
+        m_help.addSeparator()
         m_help.addAction(self.act_about)
 
     def _create_toolbars(self) -> None:
@@ -275,6 +280,31 @@ class MainWindow(QMainWindow):
             "A Qt6 GUI for PINT (rewrite of pintk).<br><br>"
             "© AEI / MPS — MIT or similar license (TBD).",
         )
+
+    def _on_keyboard_shortcuts(self) -> None:
+        """Display keyboard shortcuts help in the terminal."""
+        print("DEBUG: Help menu clicked!")
+        print("\n" + "=" * 60)
+        print("PYLK KEYBOARD SHORTCUTS")
+        print("=" * 60)
+        print()
+        print("TOA Selection and Interaction:")
+        print("  r  - Reset selection and plot")
+        print("  u  - Unselect all TOAs")
+        print("  k  - Rescale axes")
+        print("  h  - Show this help")
+        print()
+        print("Mouse Actions:")
+        print("  Left click     - Select/deselect individual TOAs")
+        print("  Right click    - Delete selected TOAs")
+        print("  Click and drag - Select area (rectangular selection)")
+        print()
+        print("Visual Feedback:")
+        print("  Blue points    - Unselected TOAs")
+        print("  Orange points  - Selected TOAs")
+        print("  Gray rectangle - Selection area during drag")
+        print()
+        print("=" * 60)
 
     def _toggle_left_dock(self, checked: bool) -> None:
         self.left_dock.setVisible(checked)

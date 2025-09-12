@@ -53,6 +53,7 @@ class PulsarModel(ModelInterface):
             signal_handler: Optional signal handler for emitting events
         """
         self._signal_handler = signal_handler
+        print(f"DEBUG: PulsarModel.__init__ - signal_handler: {type(signal_handler)}")
         self._model: Any = None
         self._toas: Any = None
         self._residuals: Any = None
@@ -128,10 +129,15 @@ class PulsarModel(ModelInterface):
             logger.info(f"Successfully loaded model: {self._model.PSR.value}")
             logger.info(f"Loaded {len(self._toas)} TOAs")
 
+            # Initialize selection mask
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+            logger.debug(f"Initialized selection mask for {len(self._toas)} TOAs")
+
             # Emit signals if signal handler is available
             if self._signal_handler:
                 self._signal_handler.emit("modelChanged")
                 self._signal_handler.emit("toasChanged")
+                self._signal_handler.emit("selectionChanged", self._selected_mask)
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -237,6 +243,7 @@ class PulsarModel(ModelInterface):
         self._residuals = None
         self._par_path = None
         self._tim_path = None
+        self._selected_mask = None
 
     def hash_model_params(self) -> str:
         """Compute hash of model parameters."""
@@ -274,3 +281,147 @@ class PulsarModel(ModelInterface):
             return hashlib.md5(res_str.encode()).hexdigest()[:8]
         except Exception:
             return ""
+
+    # Selection methods
+    @property
+    def selected_mask(self) -> np.ndarray:
+        """Boolean array of selected TOAs."""
+        if not hasattr(self, "_selected_mask"):
+            self._selected_mask = np.array([], dtype=bool)
+        if self._selected_mask is None and self.is_loaded():
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+        return self._selected_mask if self._selected_mask is not None else np.array([], dtype=bool)
+
+    @property
+    def selected_toas(self) -> Any:
+        """PINT TOAs object for selected TOAs."""
+        if (
+            not self.is_loaded()
+            or not hasattr(self, "_selected_mask")
+            or self._selected_mask is None
+        ):
+            return None
+        return self._toas[self._selected_mask] if np.any(self._selected_mask) else None
+
+    def set_selection(self, mask: np.ndarray) -> None:
+        """Set the selection mask for TOAs."""
+        if not self.is_loaded():
+            logger.warning("No TOAs loaded, cannot set selection")
+            return
+
+        if len(mask) != len(self._toas):
+            logger.error(
+                f"Selection mask length {len(mask)} does not match TOAs length {len(self._toas)}"
+            )
+            return
+
+        self._selected_mask = mask.astype(bool)
+        if self._signal_handler:
+            self._signal_handler.emit("selectionChanged", self._selected_mask)
+        logger.debug(f"Selection updated: {np.sum(self._selected_mask)} TOAs selected")
+
+    def toggle_selection(self, index: int) -> None:
+        """Toggle selection of a single TOA."""
+        if not self.is_loaded():
+            logger.warning("No TOAs loaded, cannot toggle selection")
+            return
+
+        if index < 0 or index >= len(self._toas):
+            logger.error(f"TOA index {index} out of range [0, {len(self._toas)-1}]")
+            return
+
+        # Ensure selection mask is initialized
+        if not hasattr(self, "_selected_mask") or self._selected_mask is None:
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+
+        self._selected_mask[index] = not self._selected_mask[index]
+        print(
+            f"DEBUG: Toggled TOA {index}, now {'selected' if self._selected_mask[index] else 'deselected'}"
+        )
+        if self._signal_handler:
+            print(
+                f"DEBUG: Core model emitting selectionChanged signal with {np.sum(self._selected_mask)} selected TOAs"
+            )
+            print(f"DEBUG: Core model signal_handler type: {type(self._signal_handler)}")
+            self._signal_handler.emit("selectionChanged", self._selected_mask)
+            print("DEBUG: Core model signal emission completed")
+        else:
+            print("DEBUG: Core model - No signal handler available")
+        logger.debug(f"TOA {index} {'selected' if self._selected_mask[index] else 'deselected'}")
+
+    def clear_selection(self) -> None:
+        """Clear all TOA selections."""
+        if hasattr(self, "_selected_mask") and self._selected_mask is not None:
+            self._selected_mask.fill(False)
+            if self._signal_handler:
+                self._signal_handler.emit("selectionChanged", self._selected_mask)
+            logger.debug("All TOA selections cleared")
+
+    def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
+        """Select TOAs within a rectangular area."""
+        if not self.is_loaded():
+            logger.warning("No TOAs loaded, cannot select area")
+            return
+
+        # Ensure selection mask is initialized
+        if not hasattr(self, "_selected_mask") or self._selected_mask is None:
+            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+
+        # Get current plot data
+        mjd = self._toas.get_mjds().value
+        res_us = self._residuals.time_resids.to("us").value
+
+        # Find TOAs within the area
+        in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)
+
+        # Add to existing selection
+        self._selected_mask |= in_area
+        if self._signal_handler:
+            print(
+                f"DEBUG: Core model area selection emitting signal with {np.sum(self._selected_mask)} selected TOAs"
+            )
+            self._signal_handler.emit("selectionChanged", self._selected_mask)
+            print("DEBUG: Core model area selection signal emission completed")
+        else:
+            print("DEBUG: Core model area selection - No signal handler available")
+        logger.debug(f"Area selection: {np.sum(in_area)} TOAs added to selection")
+
+    def delete_selected_toas(self) -> None:
+        """Delete all selected TOAs from the dataset."""
+        if (
+            not self.is_loaded()
+            or not hasattr(self, "_selected_mask")
+            or self._selected_mask is None
+        ):
+            logger.warning("No TOAs loaded or no selection, cannot delete")
+            return
+
+        if not np.any(self._selected_mask):
+            logger.info("No TOAs selected for deletion")
+            return
+
+        try:
+            # Get indices of selected TOAs
+            selected_indices = np.where(self._selected_mask)[0]
+
+            # Create mask for remaining TOAs
+            remaining_mask = ~self._selected_mask
+
+            # Update TOAs to only include remaining ones
+            self._toas = self._toas[remaining_mask]
+
+            # Clear selection
+            self._selected_mask = None
+
+            # Recompute residuals
+            self.compute_prefit_residuals()
+
+            # Emit signals
+            if self._signal_handler:
+                self._signal_handler.emit("toasChanged")
+                self._signal_handler.emit("selectionChanged", np.array([], dtype=bool))
+
+            logger.info(f"Deleted {len(selected_indices)} TOAs")
+
+        except Exception as e:
+            logger.error(f"Failed to delete selected TOAs: {e}", exc_info=True)
