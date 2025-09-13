@@ -13,9 +13,9 @@
 automatic_transitions:
   feature_proposal_writer: "feature_proposal_reviewer"
   feature_proposal_reviewer: "workflow_manager"
-  feature_implementer: "workflow_manager"
+  feature_implementer: "commit_writer" # GIT COMMIT ENFORCEMENT - after milestone completion
+  commit_writer: "workflow_manager" # HUMAN APPROVAL REQUIRED - after commit creation
   code_reviewer: "workflow_manager" # or feature_implementer based on outcome
-  commit_writer: "workflow_manager"
   assistant: "workflow_manager"
   refactor_architect: "workflow_manager"
   postmortem_writer: "workflow_manager"
@@ -32,9 +32,11 @@ human_handoff_points:
   - condition: "code_review_complete"
     reason: "Code review complete - human decision needed"
   - condition: "milestone_complete"
-    reason: "Milestone complete - human verification required"
+    reason: "Milestone complete - MUST call commit_writer first (GIT COMMIT ENFORCEMENT)"
   - condition: "commit_approval_required"
-    reason: "Commit message needs human approval"
+    reason: "Commit message needs human approval (GIT COMMIT ENFORCEMENT)"
+  - condition: "milestone_commit_violation"
+    reason: "Milestone completed without git commit - protocol violation"
 ```
 
 ### Current Session State
@@ -75,6 +77,13 @@ human_handoff_points:
 - **Protocol compliance**: Active - Violations detected and handled immediately
 - **Centralized handoff**: Active - Only workflow manager can hand control to human
 - **Direct handoff prevention**: Active - All roles must hand to workflow manager
+
+### Git Commit Enforcement Status
+- **Milestone completion enforcement**: Active - feature_implementer → commit_writer after milestones
+- **Commit approval enforcement**: Active - commit_writer → human for approval
+- **Protocol violation detection**: Active - Milestone without commit = immediate human handoff
+- **Human approval required**: Active - Each milestone commit requires human approval
+- **300 LOC limit enforcement**: Active - Milestone commits make size limits meaningful
 
 ### Workflow History
 - **2025-09-12 16:07**: feature_proposal_writer → feature_proposal_reviewer (automatic)

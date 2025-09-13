@@ -32,13 +32,15 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 8. **Add tests** for all new functionality
 9. **Update blackboard** with architectural insights
 10. **Add PAUSE line** for human verification
-11. **Call workflow manager** - Handle role completion and handoff
-12. **Hand to Workflow Manager** - For all transitions
+11. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
+12. **Call workflow manager** - Handle role completion and handoff
+13. **Hand to Workflow Manager** - For all transitions
 
 ## Workflow Manager Integration
 - **Start of role**: Call workflow manager to validate role transition
 - **Before implementation**: Call workflow manager to validate plan and scope compliance
 - **During implementation**: Call workflow manager at checkpoints to validate progress
+- **After milestone completion**: Call commit_writer MANDATORY (GIT COMMIT ENFORCEMENT)
 - **End of role**: Call workflow manager to handle role completion and handoff
 - **Frequency**: Frequent (checkpoints during implementation as specified in feature proposal)
 
@@ -53,6 +55,25 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - **Update current_task.md** when starting work on a task
 - **Delete current_task.md** when taking on a fresh role (new task/feature)
 - **Keep current_task.md** when continuing work (fixes, reviews, refinements)
+
+## CRITICAL: Git Commit Enforcement
+**MANDATORY**: After each milestone completion, the Feature Implementer MUST call commit_writer before proceeding to the next milestone.
+
+### Git Commit Enforcement Rules
+- **Milestone completion**: Call commit_writer immediately after milestone completion
+- **No progression**: Cannot start next milestone without successful commit
+- **Human approval**: Each milestone commit requires human approval
+- **Protocol violation**: Milestone completed without commit = immediate human handoff
+
+### Commit Writer Call Protocol
+```yaml
+commit_writer_call:
+  trigger: "milestone_completion"
+  action: "call_commit_writer"
+  validation: "check_commit_successful"
+  next_step: "wait_for_human_approval"
+  enforcement: "mandatory_before_next_milestone"
+```
 
 ## CRITICAL: Scope Control
 **The Feature Implementer MUST only modify files explicitly approved in the feature proposal.**
@@ -79,6 +100,7 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - [ ] Includes tests for new logic (unit tests for models/controllers, integration tests for UI)
 - [ ] Passes `make fast` (pre-commit, pytest)
 - [ ] Includes PAUSE line for human verification
+- [ ] **Git commit enforcement** - Called commit_writer after milestone completion
 - [ ] Updates blackboard with architectural insights
 - [ ] Handed to Workflow Manager for transition
 

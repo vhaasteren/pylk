@@ -14,11 +14,14 @@
 - Features broken into testable milestones
 - Human approval required after each milestone
 - PAUSE line protocol for milestone completion
+- **Git commit enforcement** - MANDATORY commit after each milestone completion
 
 ### 3. Git Workflow
 - Always work on feature branches, never main
 - Human handles git operations (AI has no git permissions)
 - Clean working directory required before implementation
+- **Milestone commits** - MANDATORY after each milestone completion
+- **Commit approval** - Human approval required for each milestone commit
 
 ### 4. Testing-First Approach
 - Comprehensive testing before complex features
@@ -44,6 +47,13 @@
 - **Continuation**: AI continues working on current task (fixes, reviews, refinements)
 - **current_task.md** is deleted when taking on a fresh role
 - **current_task.md** is updated when continuing work on current task
+
+### 8. Git Commit Enforcement
+- **Milestone completion** - MANDATORY call to commit_writer after each milestone
+- **No progression** - Cannot start next milestone without successful commit
+- **Human approval** - Each milestone commit requires human approval
+- **Protocol violation** - Milestone completed without commit = immediate human handoff
+- **300 LOC limit** - Milestone commits make size limits meaningful
 
 ## Role Announcement Protocol
 Every AI session must start with: "Taking on role of: [role]"
@@ -91,9 +101,9 @@ Every AI session must start with: "Taking on role of: [role]"
 ### Automatic Role Transitions
 - **feature_proposal_writer** → **feature_proposal_reviewer** (automatic, no human intervention)
 - **feature_proposal_reviewer** → **workflow_manager** (for approval/rejection decision)
-- **feature_implementer** → **workflow_manager** (after milestone completion)
+- **feature_implementer** → **commit_writer** (after milestone completion - GIT COMMIT ENFORCEMENT)
+- **commit_writer** → **workflow_manager** (after commit message creation - HUMAN APPROVAL REQUIRED)
 - **code_reviewer** → **workflow_manager** OR **feature_implementer** (based on review findings)
-- **commit_writer** → **workflow_manager** (after commit message creation)
 - **workflow_manager** → **human** (ONLY role that can hand control to human)
 
 ### Protocol Violation Handling
@@ -137,8 +147,9 @@ Every AI session must start with: "Taking on role of: [role]"
 
 ## Human Control Points
 - After feature proposal approval
-- After each milestone completion
+- After each milestone completion (MUST call commit_writer first)
+- After commit message creation (GIT COMMIT ENFORCEMENT)
 - After code review completion
 - After postmortem analysis
-- After commit message creation
 - After protocol violations detected
+- After milestone commit violations detected

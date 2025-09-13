@@ -41,9 +41,42 @@ constraints: [No code implementation, Workflow coordination only, Protocol viola
 ## Automatic Transition Rules
 - **feature_proposal_writer** → **feature_proposal_reviewer** (immediate, no human intervention)
 - **feature_proposal_reviewer** → **human** (for approval/rejection decision)
-- **feature_implementer** → **code_reviewer** (after milestone completion)
+- **feature_implementer** → **commit_writer** (after milestone completion - GIT COMMIT ENFORCEMENT)
+- **commit_writer** → **human** (after commit message creation - HUMAN APPROVAL REQUIRED)
 - **code_reviewer** → **human** OR **feature_implementer** (based on review findings)
-- **commit_writer** → **human** (after commit message creation)
+
+## Git Commit Enforcement
+**CRITICAL**: All milestone completions MUST trigger git commits before progression.
+
+### Enforcement Rules
+- **feature_implementer** → **commit_writer** (automatic after milestone completion)
+- **commit_writer** → **human** (for commit approval before next milestone)
+- **No milestone progression** without successful git commit
+- **Human approval required** for each milestone commit
+
+### Validation Checkpoints
+- **Milestone completion**: Verify commit_writer was called
+- **Before next milestone**: Ensure previous milestone is committed and approved
+- **Protocol violation**: Milestone completed without commit = immediate human handoff
+
+### Git Commit Enforcement YAML
+```yaml
+git_commit_enforcement:
+  milestone_completion:
+    required_action: "call_commit_writer"
+    validation: "check_commit_writer_called"
+    next_step: "wait_for_human_approval"
+  
+  next_milestone_start:
+    prerequisite: "previous_milestone_committed"
+    validation: "check_git_commit_exists"
+    approval_required: "human_approval_for_progression"
+  
+  protocol_violation:
+    condition: "milestone_completed_without_commit"
+    action: "immediate_human_handoff"
+    message: "Protocol violation: Milestone completed without git commit"
+```
 
 ## Protocol Violation Handling
 - **Detection**: Any deviation from workflow rules
@@ -56,6 +89,8 @@ constraints: [No code implementation, Workflow coordination only, Protocol viola
 - **role_end**: Handle role completion
 - **progress_check**: Validate ongoing work
 - **checkpoint**: Validate specific milestone step
+- **milestone_completion**: Validate git commit enforcement (NEW)
+- **commit_validation**: Verify commit_writer was called (NEW)
 - **error_handling**: Handle workflow violations
 
 ## Workflow State Management
@@ -65,7 +100,8 @@ constraints: [No code implementation, Workflow coordination only, Protocol viola
 - **Track checkpoint progress** for complex roles
 
 ## Human Handoff Triggers
-- **Milestone completion** - After each milestone
+- **Milestone completion** - After each milestone (MUST call commit_writer first)
+- **Commit approval required** - After commit_writer creates commit message (GIT COMMIT ENFORCEMENT)
 - **Review required** - After code review
 - **Approval required** - Before git operations
 - **Error conditions** - When workflow violations occur
@@ -139,6 +175,34 @@ DEBUG: Workflow manager self-validation failed. State inconsistency detected.
 Handing control to human for resolution.
 ```
 
+### Milestone Completion Check (Git Commit Enforcement)
+```yaml
+workflow_manager_check:
+  type: "milestone_completion"
+  role: "feature_implementer"
+  milestone: "1.2"
+  validation: "check_commit_writer_called"
+  next_action: "hand_to_commit_writer"
+  enforcement: "git_commit_required"
+```
+
+### Commit Validation Check
+```yaml
+workflow_manager_check:
+  type: "commit_validation"
+  role: "commit_writer"
+  milestone: "1.2"
+  validation: "check_git_commit_exists"
+  next_action: "hand_to_human_for_approval"
+  enforcement: "human_approval_required"
+```
+
+### Git Commit Protocol Violation Response
+```
+DEBUG: Protocol violation detected. Milestone completed without git commit.
+Handing control to human for resolution.
+```
+
 ## Integration with Other Roles
 - **All roles** must call workflow manager at start and end
 - **Complex roles** (feature_implementer) call workflow manager at checkpoints
@@ -156,6 +220,8 @@ Handing control to human for resolution.
 - **Role start pattern**: Must call workflow manager before any work
 - **Role end pattern**: Must call workflow manager before handoff
 - **Checkpoint pattern**: Must call workflow manager at specified points
+- **Milestone completion pattern**: Must call commit_writer after milestone (NEW)
+- **Commit validation pattern**: Must verify commit before next milestone (NEW)
 - **State update pattern**: Must update current_workflow.md after changes
 - **Handoff pattern**: Must go through workflow manager for all transitions
 
