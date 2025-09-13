@@ -70,6 +70,7 @@ flow_start() {
 
   # 5) append marker
   printf '%s: start-workflow -- %s\n' "$hash6" "$ts" >> "$LOG_FILE"
+  printf '%s: start-workflow -- %s\n' "$hash6" "$ts"
 
   # 6) wait
   sleep "${DELAY_SECONDS:-0.010}"
@@ -99,6 +100,7 @@ flow_next() {
 
   # 4) append marker
   printf '%s: next-workflow -- %s\n' "$hash6" "$ts" >> "$LOG_FILE"
+  printf '%s: next-workflow -- %s\n' "$hash6" "$ts"
 
   # 5) wait
   sleep "${DELAY_SECONDS:-0.010}"
