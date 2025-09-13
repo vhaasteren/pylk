@@ -1,0 +1,7 @@
+# GITHUB
+GITHUB_TOKEN=github_pat_xxxx
+
+# OpenAI API
+OPENAI_API_KEY=sk-proj-xxxxx
+
+MAKE_WAIT_MS=15
