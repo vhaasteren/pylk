@@ -1,10 +1,19 @@
-.PHONY: rag-dump ai-plan lint test fast full pick-snapshot pylk-snapshot tests-snapshot full-snapshot api-snapshot status-snapshot meta-snapshot core-snapshot gui-snapshot workflow-snapshot
+.PHONY: rag-dump ai-plan lint test fast full pick-snapshot pylk-snapshot tests-snapshot full-snapshot api-snapshot status-snapshot meta-snapshot core-snapshot gui-snapshot workflow-snapshot flow-start flow-next flow-check
 
 # Default values for RAG targets
 PROFILE ?= pint
 K ?= 12
 OUT ?= .cursor/rag_context.md
 AI_OUT ?= .cursor/ai_context.md
+
+# Defaults (overridable): millisecond delay and log path
+MAKE_WAIT_MS ?= 10
+WORKFLOW_HELPER ?= ./tools/workflow_helpers.sh
+WORKFLOW_LOG_FILE ?= ./file.log
+
+# Load environment from .env if present (KEY=VALUE lines)
+-include .env
+export
 
 rag-dump:
 	@tools/rag/dump_for_cursor.sh "$(QUERY)" K=$(K) OUT=$(OUT) PROFILE=$(PROFILE)
@@ -198,3 +207,25 @@ help:
 	@echo "  gui-snapshot      - snapshot GUI layer (framework-specific implementations) into snapshot-gui.txt"
 	@echo "  workflow-snapshot - snapshot all *.md files (main + prompts) into snapshot-workflow.txt"
 	@echo "  log-prompt        - log a manual prompt/response to prompts/log/"
+
+# -----------------------------------------------------------------------------
+# ✨ Workflow: LCG logger (helper at ./tools/workflow_helpers.sh)
+# -----------------------------------------------------------------------------
+
+# Compute seconds string once (e.g., 0.010)
+WORKFLOW_DELAY_SECONDS := $(shell awk -v ms="$(MAKE_WAIT_MS)" 'BEGIN{printf "%.3f", ms/1000}')
+
+flow-start:
+	@DELAY_SECONDS="$(WORKFLOW_DELAY_SECONDS)" LOG_FILE="$(WORKFLOW_LOG_FILE)" \
+	nohup bash -eu -o pipefail -c "source '$(WORKFLOW_HELPER)'; flow_start" >/dev/null 2>&1 &
+	@echo "Spawned flow-start (detached) → $(WORKFLOW_LOG_FILE)"
+
+flow-next:
+	@DELAY_SECONDS="$(WORKFLOW_DELAY_SECONDS)" LOG_FILE="$(WORKFLOW_LOG_FILE)" \
+	nohup bash -eu -o pipefail -c "source '$(WORKFLOW_HELPER)'; flow_next" >/dev/null 2>&1 &
+	@echo "Spawned flow-next (detached) → $(WORKFLOW_LOG_FILE)"
+
+flow-check:
+	@DELAY_SECONDS="$(WORKFLOW_DELAY_SECONDS)" LOG_FILE="$(WORKFLOW_LOG_FILE)" \
+	bash -eu -o pipefail -c "source '$(WORKFLOW_HELPER)'; flow_check"
+
