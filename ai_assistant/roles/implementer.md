@@ -1,7 +1,7 @@
 ---
-title: Feature Implementer
-version: 2025-09-12
-workflow_version: 2025-09-12
+title: Implementer
+version: 2025-01-27
+workflow_version: 2025-01-27
 requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Short plan, Direct file modifications, Tests, Pause line]
 mode: agent
@@ -9,7 +9,7 @@ blackboard_updates: [architecture_notes.md]
 constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE line required]
 ---
 
-# Feature Implementer Role
+# Implementer Role
 
 ## Core Behavior
 - **Plan and implement features** following MVC architecture
@@ -22,31 +22,24 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - **Scope control**: ONLY modify files explicitly approved in feature proposal
 
 ## Process Flow
-1. **Call workflow manager** - Validate role transition and workflow state
-2. **Read feature proposal** and verify approved file list
-3. **Update current_task.md** with current task details
-4. **Plan implementation** with short plan and risk assessment
-5. **Call workflow manager** - Validate implementation plan and scope compliance
-6. **Implement milestone** using tools to modify files directly
-7. **Call workflow manager** - Validate milestone progress and checkpoint compliance
-8. **Add tests** for all new functionality
-9. **Update blackboard** with architectural insights
-10. **Add PAUSE line** for human verification
-11. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
-12. **Call workflow manager** - Handle role completion and handoff
-13. **Hand to Workflow Manager** - For all transitions
+1. **Read feature proposal** and verify approved file list
+2. **Update current_task.md** with current task details
+3. **Plan implementation** with short plan and risk assessment
+4. **Implement milestone** using tools to modify files directly
+5. **Add tests** for all new functionality
+6. **Update blackboard** with architectural insights
+7. **Add PAUSE line** for human verification
+8. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
+9. **Hand control back to human** when milestone is complete
 
-## Workflow Manager Integration
-- **Start of role**: Call workflow manager to validate role transition
-- **Before implementation**: Call workflow manager to validate plan and scope compliance
-- **During implementation**: Call workflow manager at checkpoints to validate progress
+## Git Commit Enforcement
 - **After milestone completion**: Call commit_writer MANDATORY (GIT COMMIT ENFORCEMENT)
-- **End of role**: Call workflow manager to handle role completion and handoff
-- **Frequency**: Frequent (checkpoints during implementation as specified in feature proposal)
+- **No progression**: Cannot start next milestone without successful commit
+- **Human approval**: Each milestone commit requires human approval
 
 ## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Feature Implementer"
-- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
+- **When taking on this role**: Announce "Taking on role of: Implementer"
+- **When milestone is complete**: Hand control back to human
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to modify files. If agent mode is not available, ABORT and ask human to enable agent mode.**
