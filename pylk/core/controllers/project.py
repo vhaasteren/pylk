@@ -16,6 +16,14 @@ class ProjectController(QObject):
     projectLoaded = pyqtSignal(object)  # PulsarModel
     projectClosed = pyqtSignal()  # Project closed
 
+    # Fitting operation signals
+    fitStarted = pyqtSignal()  # Fitting operation started
+    fitCompleted = pyqtSignal(dict)  # Fitting completed with results
+    fitFailed = pyqtSignal(str)  # Fitting failed with error message
+    fitProgress = pyqtSignal(str)  # Fitting progress updates
+    parametersChanged = pyqtSignal(dict)  # Parameter changes
+    statisticsUpdated = pyqtSignal(dict)  # Fit statistics updated
+
     def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the project controller.
 
@@ -108,6 +116,112 @@ class ProjectController(QObject):
             self._model = None
             # Emit Qt signal
             self.projectClosed.emit()
+
+    def perform_fit(self, selected_parameters: list[str], fitting_options: dict[str, Any]) -> None:
+        """Perform fitting operation with selected parameters and options.
+
+        Args:
+            selected_parameters: List of parameter names to fit
+            fitting_options: Dictionary of fitting options
+        """
+        if not self.is_active():
+            self.fitFailed.emit("No active project to fit")
+            return
+
+        try:
+            self.fitStarted.emit()
+            self.fitProgress.emit("Starting fit...")
+
+            # TODO: Implement actual PINT fitting logic
+            # For now, simulate fitting process
+            self.fitProgress.emit("Fitting parameters...")
+
+            # Simulate parameter changes
+            param_changes = {param: {"old": 0.0, "new": 1.0} for param in selected_parameters}
+            self.parametersChanged.emit(param_changes)
+
+            # Simulate statistics update
+            stats = {
+                "chi2": 1234.56,
+                "rms": 0.123,
+                "dof": 100,
+                "reduced_chi2": 12.35,
+                "ntoa": 150,
+                "npar": len(selected_parameters),
+            }
+            self.statisticsUpdated.emit(stats)
+
+            self.fitProgress.emit("Fit completed successfully")
+            self.fitCompleted.emit(
+                {"parameters": param_changes, "statistics": stats, "success": True}
+            )
+
+        except Exception as e:
+            self.fitFailed.emit(f"Fitting failed: {str(e)}")
+
+    def perform_refit(self) -> None:
+        """Perform re-fitting with current parameters."""
+        if not self.is_active():
+            self.fitFailed.emit("No active project to re-fit")
+            return
+
+        try:
+            self.fitStarted.emit()
+            self.fitProgress.emit("Starting re-fit...")
+
+            # TODO: Implement actual PINT re-fitting logic
+            self.fitProgress.emit("Re-fitting with current parameters...")
+
+            # Simulate re-fit completion
+            stats = {
+                "chi2": 1200.00,
+                "rms": 0.115,
+                "dof": 100,
+                "reduced_chi2": 12.00,
+                "ntoa": 150,
+                "npar": 5,
+            }
+            self.statisticsUpdated.emit(stats)
+
+            self.fitProgress.emit("Re-fit completed successfully")
+            self.fitCompleted.emit({"statistics": stats, "success": True})
+
+        except Exception as e:
+            self.fitFailed.emit(f"Re-fitting failed: {str(e)}")
+
+    def revert_fit(self) -> None:
+        """Revert to pre-fit state."""
+        if not self.is_active():
+            self.fitFailed.emit("No active project to revert")
+            return
+
+        try:
+            self.fitProgress.emit("Reverting to pre-fit state...")
+
+            # TODO: Implement actual PINT revert logic
+            # Simulate revert completion
+            self.fitProgress.emit("Reverted to pre-fit state")
+            self.fitCompleted.emit({"reverted": True, "success": True})
+
+        except Exception as e:
+            self.fitFailed.emit(f"Revert failed: {str(e)}")
+
+    def reset_fit(self) -> None:
+        """Reset fitting state."""
+        if not self.is_active():
+            self.fitFailed.emit("No active project to reset")
+            return
+
+        try:
+            self.fitProgress.emit("Resetting fitting state...")
+
+            # TODO: Implement actual PINT reset logic
+            # Simulate reset completion
+            self.fitProgress.emit("Fitting state reset")
+            self.fitCompleted.emit({"reset": True, "success": True})
+
+        except Exception as e:
+            self.fitFailed.emit(f"Reset failed: {str(e)}")
 
     def reset(self) -> None:
         """Reset the controller to initial state."""
