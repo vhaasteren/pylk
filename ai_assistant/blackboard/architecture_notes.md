@@ -1,5 +1,36 @@
 # Architecture Notes
 
+## Parameter Selection Widget Implementation (2025-01-27)
+
+**Issue Resolved**: ✅ Implemented hierarchical parameter selection widget
+- **Root Cause**: Missing GUI elements for parameter selection and fitting workflow
+- **Solution**: Created PlkFitBoxesWidget and PlkParameterGroupWidget with component-based organization
+- **Impact**: Foundation for fitting workflow, follows Qt6 patterns, maintains MVC architecture
+- **Files Modified**: pylk/gui/qt/widgets/parameter_selection_widget.py, pylk/gui/qt/widgets/__init__.py
+- **Architectural Insight**: Component-based parameter grouping matches PINT model structure, enables intuitive user interaction
+- **Status**: ✅ Milestone 1 completed - Parameter Selection Widget implemented
+- **Commit**: Ready for commit - feat(pylk): implement parameter selection widget for fitting workflow
+
+## Fitting Controls Widget Implementation (2025-01-27)
+
+**Issue Resolved**: ✅ Implemented fitting action buttons and configuration options
+- **Root Cause**: Missing GUI elements for fitting workflow controls
+- **Solution**: Created PlkActionsWidget and PlkFittingOptionsWidget with comprehensive fitting controls
+- **Impact**: Complete fitting workflow controls, follows Qt6 patterns, maintains MVC architecture
+- **Files Modified**: pylk/gui/qt/widgets/fitting_controls_widget.py, pylk/gui/qt/widgets/__init__.py
+- **Architectural Insight**: Button state management enables intuitive fitting workflow, options widget provides comprehensive configuration
+- **Status**: ✅ Milestone 2 completed - Fitting Controls and Options implemented
+
+## Fit Statistics Display and Integration (2025-01-27)
+
+**Issue Resolved**: ✅ Implemented fit statistics display and integrated all widgets
+- **Root Cause**: Missing GUI elements for fit statistics and widget integration
+- **Solution**: Created PlkFitStatsWidget, PlkResidualSwitchWidget, and PlkFittingPanel with tabbed interface
+- **Impact**: Complete fitting workflow GUI, integrated with main window right dock, follows Qt6 patterns
+- **Files Modified**: pylk/gui/qt/widgets/fit_stats_widget.py, pylk/gui/qt/widgets/fitting_panel.py, pylk/gui/qt/widgets/__init__.py, pylk/main_window.py
+- **Architectural Insight**: Tabbed interface organizes fitting workflow, right dock integration provides seamless user experience
+- **Status**: ✅ Milestone 3 completed - Fit Statistics Display and Integration implemented
+
 ## GUI Framework Simplification (2025-01-27)
 
 **Issue Resolved**: ✅ Removed --gui command-line option complexity
