@@ -25,29 +25,13 @@ from qtpy.QtWidgets import (
 )
 
 from pylk.core.controllers.project import ProjectController
+from pylk.core.widgets.central_placeholder import CentralPlaceholder
 
 from .fit_stats_widget import PlkFitStatsWidget
 from .parameter_selection_widget import PlkFitBoxesWidget
 from .plk_view import PlkView
 
 logger = logging.getLogger(__name__)
-
-
-class CentralPlaceholder(QWidget):
-    """Temporary central widget until plotting/view panes are added."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        lay = QVBoxLayout(self)
-        title = QLabel("<h2>Welcome to Pylk</h2>")
-        subtitle = QLabel("This is the new Qt6 GUI scaffold. Open a .par/.tim to get started.")
-        subtitle.setWordWrap(True)
-        for w in (title, subtitle):
-            w.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        lay.addStretch(1)
-        lay.addWidget(title)
-        lay.addWidget(subtitle)
-        lay.addStretch(2)
 
 
 class MainWindow(QMainWindow):
@@ -168,12 +152,6 @@ class MainWindow(QMainWindow):
 
         self._set_status("Ready")
 
-    def _create_central(self) -> None:
-        self._central = CentralPlaceholder(self)
-        self._plk_view = PlkView(self)
-        self._plk_view.hide()  # Hide initially until project is loaded
-        self.setCentralWidget(self._central)
-
     def _create_layout(self) -> None:
         """Create the new integrated layout with parameter panel, options bar, canvas, and results."""
         # Create central widget with custom layout
@@ -283,9 +261,9 @@ class MainWindow(QMainWindow):
     def _create_matplotlib_canvas(self) -> QWidget:
         """Create matplotlib canvas widget."""
         # Create PlkView as the canvas
-        self._plk_view = PlkView(self)
+        self.canvas = PlkView(self)
         # Don't show empty plot here - let the view switching handle it
-        return self._plk_view
+        return self.canvas
 
     def _create_results_panel(self) -> QWidget:
         """Create results panel with fit statistics."""
@@ -317,8 +295,8 @@ class MainWindow(QMainWindow):
 
     def _force_layout_update(self) -> None:
         """Force a complete layout update to fix sizing issues."""
-        if hasattr(self, "_plk_view"):
-            self._plk_view.updateGeometry()
+        if hasattr(self, "canvas"):
+            self.canvas.updateGeometry()
         self.updateGeometry()
         # Force the main window to recalculate its layout
         current_size = self.size()
@@ -327,12 +305,15 @@ class MainWindow(QMainWindow):
 
     def _show_empty_plot(self) -> None:
         """Show an empty plot with default axes before loading real data."""
-        if hasattr(self, "_plk_view"):
+        if hasattr(self, "canvas"):
+            # Show the canvas first
+            self.canvas.show()
+
             # Create empty plot with default axes
 
             # Clear any existing plot
-            self._plk_view._figure.clear()
-            ax = self._plk_view._figure.add_subplot(111)
+            self.canvas._figure.clear()
+            ax = self.canvas._figure.add_subplot(111)
 
             # Set default axes ranges
             ax.set_xlim(54000.0, 60000.0)
@@ -347,7 +328,7 @@ class MainWindow(QMainWindow):
             ax.grid(True, alpha=0.3)
 
             # Refresh the canvas
-            self._plk_view._canvas.draw()
+            self.canvas._canvas.draw()
 
             logger.debug("Displayed empty plot with default axes")
 
@@ -425,8 +406,8 @@ class MainWindow(QMainWindow):
 
     def _on_save_plot(self) -> None:
         """Handle save plot action."""
-        if hasattr(self, "_plk_view") and self._plk_view:
-            self._plk_view._save_plot()
+        if hasattr(self, "canvas") and self.canvas:
+            self.canvas._save_plot()
         else:
             QMessageBox.warning(
                 self,
@@ -510,10 +491,10 @@ class MainWindow(QMainWindow):
             self.canvas.show()
 
         # Set model and ensure proper sizing
-        if hasattr(self, "_plk_view"):
-            self._plk_view.set_model(model)
+        if hasattr(self, "canvas"):
+            self.canvas.set_model(model)
             # Let the layout handle sizing naturally
-            self._plk_view.updateGeometry()
+            self.canvas.updateGeometry()
 
         # Enable save plot action
         self.act_save_plot.setEnabled(True)
