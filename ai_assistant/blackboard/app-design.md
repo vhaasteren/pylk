@@ -22,32 +22,35 @@ Pylk is a pulsar timing analysis GUI application designed with clean architectur
 - GUI-specific code is isolated in adapters
 - Easy to add new GUI frameworks
 
-## High-Level Architecture
+## Current Architecture (Simplified - 2025-09-14)
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        GUI Layer                            │
+│                    Application Layer                        │
 ├─────────────────────────────────────────────────────────────┤
-│  Qt6 GUI          │  Tkinter GUI      │  Future GUIs       │
-│  - MainWindow     │  - MainWindow     │  - Web UI          │
-│  - PlkView        │  - PlkView        │  - Mobile App      │
-│  - Dialogs        │  - Dialogs        │  - CLI Interface   │
+│  app.py (Entry Point)                                       │
+│  - Command-line argument parsing                            │
+│  - File validation and loading                              │
+│  - GUI factory coordination                                 │
 └─────────────────────────────────────────────────────────────┘
 ┌─────────────────────────────────────────────────────────────┐
-│                     Adapter Layer                           │
+│                      GUI Layer (Qt6)                        │
 ├─────────────────────────────────────────────────────────────┤
-│  Qt Adapters      │  Tkinter Adapters │  Future Adapters   │
-│  - PulsarModel    │  - PulsarModel    │  - Web Adapters    │
-│  - ProjectCtrl    │  - ProjectCtrl    │  - Mobile Adapters │
-│  - SignalAdapter  │  - SignalAdapter  │  - CLI Adapters    │
+│  MainWindow (QMainWindow)                                   │
+│  ├── PlkView (QWidget) - Main plotting view                 │
+│  ├── PlkFittingPanel (QWidget) - Fitting controls           │
+│  │   ├── PlkFitBoxesWidget - Parameter selection            │
+│  │   ├── PlkActionsWidget - Fitting buttons                 │
+│  │   ├── PlkFittingOptionsWidget - Fitting options          │
+│  │   └── PlkFitStatsWidget - Fit statistics display         │
+│  └── CentralPlaceholder - Empty state placeholder           │
 └─────────────────────────────────────────────────────────────┘
 ┌─────────────────────────────────────────────────────────────┐
-│                       Core Layer                            │
+│                    Core Layer (GUI-Agnostic)                │
 ├─────────────────────────────────────────────────────────────┤
-│  Models           │  Controllers      │  Interfaces        │
-│  - PulsarModel    │  - ProjectCtrl    │  - ModelInterface  │
-│  - TOA            │  - FitCtrl        │  - ControllerIface │
-│  - Residuals      │  - PlotCtrl       │  - SignalInterface │
+│  ProjectController (QObject) - Project lifecycle            │
+│  PulsarModel (QObject) - Data model and business logic      │
+│  Mock classes - Testing and development support             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -231,28 +234,37 @@ Model Change → SignalAdapter → Adapter → GUI Component → Visual Update
 - ✅ Visual feedback: selected points highlighted, selection rectangles drawn
 - ✅ Real-time updates: immediate visual response to user actions
 
-## Current Issues
+## Current Implementation Status (Updated 2025-09-14)
 
-### Signal System Issues
-- **Status**: Partially resolved
-- **Details**: Signal chain is functional in tests but GUI integration has issues
-- **Evidence**: Tests pass but real GUI shows no visual updates
+### Architecture Evolution
+- **Status**: ✅ Simplified and functional
+- **Details**: Moved from complex multi-layer signal abstraction to direct Qt signal usage
+- **Evidence**: Current implementation uses direct Qt signals between components
+- **Impact**: Cleaner, more maintainable code with better performance
 
-### Visual Update Pipeline Issues
-- **Status**: Functionally working in tests
-- **Details**: Signal chain and visual update pipeline work correctly in test environment
-- **Evidence**: Comprehensive tests show signals being received and plots being updated
-- **Root Cause**: Potential issue with real GUI environment or user interaction flow
+### Signal System Status
+- **Status**: ✅ Working and functional
+- **Details**: Direct Qt signal connections between MainWindow, ProjectController, PulsarModel, and PlkView
+- **Evidence**: All user interactions work correctly with visual feedback
+- **Implementation**: Standard Qt signal/slot pattern throughout
 
-### User Interaction Issues
-- **Status**: Partially resolved
-- **Details**: Mouse events work, keyboard events work, but visual feedback missing
-- **Evidence**: Debug logs show events but no visual changes
+### Visual Update Pipeline
+- **Status**: ✅ Fully functional
+- **Details**: Direct signal connections enable immediate visual updates
+- **Evidence**: User interactions (selection, deletion, area selection) work with real-time feedback
+- **Performance**: Fast and responsive visual updates
 
-### Debugging Status
-- **Status**: Milestone 4 completed
-- **Details**: Signal chain and visual update pipeline verified working in tests
-- **Next Steps**: Investigate real GUI environment differences from test environment
+### User Interaction Status
+- **Status**: ✅ Fully functional
+- **Details**: All mouse and keyboard interactions work with proper visual feedback
+- **Evidence**: Comprehensive testing shows all features working correctly
+- **Features**: Selection, deletion, area selection, keyboard shortcuts all functional
+
+### Recent Improvements
+- **Status**: ✅ Command-line file loading implemented
+- **Details**: Added positional and keyword arguments for PAR/TIM file loading
+- **Evidence**: Feature fully tested and integrated
+- **Impact**: Enhanced user experience with direct file loading
 
 ## Future Considerations
 

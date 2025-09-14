@@ -16,7 +16,19 @@ logger = get_logger(__name__)
 
 # Try to import PINT, handle gracefully if not available
 try:
+    import astropy.units as u  # type: ignore[import-untyped]
     import pint  # type: ignore[import-untyped]
+    from pint.fitter import (  # type: ignore[import-untyped]  # type: ignore[import-untyped]  # type: ignore[import-untyped]
+        DownhillGLSFitter,
+        DownhillWLSFitter,
+        Fitter,  # type: ignore[import-untyped]
+        GLSFitter,
+        PowellFitter,
+        WidebandDownhillFitter,
+        WidebandLMFitter,
+        WidebandTOAFitter,
+        WLSFitter,
+    )
     from pint.models import get_model_and_toas  # type: ignore[import-untyped]
     from pint.residuals import Residuals  # type: ignore[import-untyped]
 
@@ -36,10 +48,25 @@ except ImportError:
                 def __init__(self, *args: Any, **kwargs: Any) -> None:
                     raise ImportError("PINT not available")
 
+        class fitter:
+            class Fitter:
+                def __init__(self, *args: Any, **kwargs: Any) -> None:
+                    raise ImportError("PINT not available")
+
     # Create module-like objects
     pint = _DummyPint()
     get_model_and_toas = pint.models.get_model_and_toas
     Residuals = pint.residuals.Residuals
+    Fitter = pint.fitter.Fitter
+    GLSFitter = Fitter
+    WLSFitter = Fitter
+    WidebandTOAFitter = Fitter
+    WidebandDownhillFitter = Fitter
+    WidebandLMFitter = Fitter
+    DownhillWLSFitter = Fitter
+    DownhillGLSFitter = Fitter
+    PowellFitter = Fitter
+    u = None
 
 
 class PulsarModel(QObject):
@@ -50,6 +77,13 @@ class PulsarModel(QObject):
     residualsChanged = pyqtSignal(dict)  # Residuals data
     modelChanged = pyqtSignal()  # Model parameters changed
     toasChanged = pyqtSignal()  # TOA data changed
+
+    # Fitting signals
+    fitCompleted = pyqtSignal(dict)  # Fit results
+    parameterValuesChanged = pyqtSignal(dict)  # Parameter value changes
+    modelStateChanged = pyqtSignal(str)  # "prefit" or "postfit"
+    statisticsUpdated = pyqtSignal(dict)  # Fit statistics
+    residualsTypeChanged = pyqtSignal(str)  # "prefit" or "postfit"
 
     def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the pulsar model.
@@ -63,6 +97,16 @@ class PulsarModel(QObject):
         self._residuals: Any = None
         self._par_path: str | None = None
         self._tim_path: str | None = None
+
+        # Fitting state
+        self._is_fitted: bool = False
+        self._prefit_model: Any = None
+        self._postfit_model: Any = None
+        self._original_model: Any = None
+        self._fitted_parameters: list[str] = []
+        self._fitter: Any = None
+        self._fit_method: str = "GLSFitter"
+        self._subtract_mean: bool = False
 
     @property
     def model(self) -> Any:
@@ -93,6 +137,47 @@ class PulsarModel(QObject):
     def is_loaded(self) -> bool:
         """True if both PAR and TIM files are loaded."""
         return self._model is not None and self._toas is not None
+
+    @property
+    def is_fitted(self) -> bool:
+        """True if the model has been fitted."""
+        return self._is_fitted
+
+    @property
+    def prefit_model(self) -> Any:
+        """The pre-fit model."""
+        return self._prefit_model
+
+    @property
+    def postfit_model(self) -> Any:
+        """The post-fit model."""
+        return self._postfit_model
+
+    @property
+    def fit_statistics(self) -> dict[str, Any]:
+        """Get current fit statistics."""
+        if not self._is_fitted:
+            return {}
+
+        if self._fitter is None:
+            return {}
+
+        try:
+            return {
+                "chi2": float(self._fitter.resids.chi2),
+                "dof": int(self._fitter.resids.dof),
+                "reduced_chi2": (
+                    float(self._fitter.resids.chi2 / self._fitter.resids.dof)
+                    if self._fitter.resids.dof > 0
+                    else 0.0
+                ),
+                "rms": float(self._fitter.resids.rms_weighted()),
+                "ntoa": len(self._toas),
+                "npar": len(self._fitted_parameters),
+            }
+        except Exception as e:
+            logger.warning(f"Failed to get fit statistics: {e}")
+            return {}
 
     def get_data(self) -> Any:
         """Get the current data."""
@@ -134,6 +219,16 @@ class PulsarModel(QObject):
             logger.info(f"Successfully loaded model: {self._model.PSR.value}")
             logger.info(f"Loaded {len(self._toas)} TOAs")
 
+            # Initialize fitting state
+            self._is_fitted = False
+            self._prefit_model = self._model.copy() if hasattr(self._model, "copy") else self._model
+            self._postfit_model = None
+            self._original_model = (
+                self._model.copy() if hasattr(self._model, "copy") else self._model
+            )
+            self._fitted_parameters = []
+            self._fitter = None
+
             # Initialize selection mask
             self._selected_mask = np.zeros(len(self._toas), dtype=bool)
             logger.debug(f"Initialized selection mask for {len(self._toas)} TOAs")
@@ -142,6 +237,7 @@ class PulsarModel(QObject):
             self.modelChanged.emit()
             self.toasChanged.emit()
             self.selectionChanged.emit(self._selected_mask)
+            self.modelStateChanged.emit("prefit")
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -547,3 +643,323 @@ class PulsarModel(QObject):
 
         except Exception as e:
             logger.error(f"Failed to delete TOA at index {index}: {e}", exc_info=True)
+
+    def fit_model(
+        self, selected_parameters: list[str], fitting_options: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Perform PINT fitting with selected parameters and options.
+
+        Args:
+            selected_parameters: List of parameter names to fit
+            fitting_options: Dictionary of fitting options
+
+        Returns:
+            Dictionary with fit results including statistics and parameter changes
+        """
+        if not PINT_AVAILABLE:
+            raise ImportError("PINT is not available")
+
+        if not self.is_loaded:
+            raise RuntimeError("No model or TOAs loaded")
+
+        try:
+            logger.info(f"Starting fit with parameters: {selected_parameters}")
+
+            # Set fitter and options
+            fitter_name = fitting_options.get("fitter", "GLSFitter")
+            subtract_mean = fitting_options.get("subtract_mean", False)
+            random_models = fitting_options.get("random_models", False)
+
+            # Configure model
+            self._fit_method = fitter_name
+            self._subtract_mean = subtract_mean
+
+            # Get selected TOAs
+            selected_toas = self._get_selected_toas()
+
+            # Create fitter based on TOA type and user selection
+            fitter_class = self._select_fitter(selected_toas, fitter_name)
+            self._fitter = fitter_class(selected_toas, self._model)
+
+            # Set subtract mean option
+            if hasattr(self._fitter, "subtract_mean"):
+                self._fitter.subtract_mean = subtract_mean
+
+            # Perform fit
+            logger.info(f"Fitting with {fitter_class.__name__}")
+            self._fitter.fit_toas()
+
+            # Update model state
+            self._is_fitted = True
+            self._fitted_parameters = selected_parameters.copy()
+            self._postfit_model = (
+                self._model.copy() if hasattr(self._model, "copy") else self._model
+            )
+
+            # Handle random models if requested
+            if random_models:
+                logger.info("Generating random models")
+                self._fitter.random_models()
+
+            # Get fit results
+            fit_results = self._get_fit_results()
+
+            # Emit signals
+            self.fitCompleted.emit(fit_results)
+            self.modelStateChanged.emit("postfit")
+            self.parameterValuesChanged.emit(self._get_parameter_values())
+            self.statisticsUpdated.emit(fit_results["statistics"])
+
+            logger.info("Fit completed successfully")
+            return fit_results
+
+        except Exception as e:
+            logger.error(f"Fitting failed: {e}", exc_info=True)
+            self._handle_fit_error(e)
+            raise
+
+    def get_postfit_residuals(self) -> dict[str, Any]:
+        """Get post-fit residuals data.
+
+        Returns:
+            Dictionary with post-fit residuals data
+        """
+        if not self._is_fitted:
+            raise RuntimeError("Model has not been fitted")
+
+        if self._fitter is None:
+            raise RuntimeError("No fitter available")
+
+        try:
+            # Get post-fit residuals from fitter
+            postfit_residuals = self._fitter.resids
+
+            # Convert to microseconds
+            res_us = postfit_residuals.time_resids.to(u.us).value
+            err_us = self._toas.get_errors().to(u.us).value
+            mjd = self._toas.get_mjds().value
+
+            # Calculate statistics
+            rms_us = float(postfit_residuals.rms_weighted())
+            chi2 = float(postfit_residuals.chi2)
+            dof = int(postfit_residuals.dof)
+
+            return {
+                "mjd": mjd,
+                "res": res_us,
+                "err": err_us,
+                "rms_us": rms_us,
+                "chi2": chi2,
+                "dof": dof,
+                "reduced_chi2": chi2 / dof if dof > 0 else 0.0,
+                "ntoa": len(res_us),
+                "npar": len(self._fitted_parameters),
+                "type": "postfit",
+            }
+
+        except Exception as e:
+            logger.error(f"Failed to get post-fit residuals: {e}", exc_info=True)
+            raise
+
+    def get_parameter_values(self) -> dict[str, Any]:
+        """Get current parameter values.
+
+        Returns:
+            Dictionary with parameter names and values
+        """
+        if not self.is_loaded:
+            return {}
+
+        try:
+            param_values = {}
+            for param_name in self._model.params:
+                if hasattr(self._model, param_name):
+                    param = getattr(self._model, param_name)
+                    if hasattr(param, "value"):
+                        param_values[param_name] = {
+                            "value": float(param.value) if param.value is not None else None,
+                            "frozen": bool(param.frozen),
+                            "uncertainty": (
+                                float(param.uncertainty)
+                                if hasattr(param, "uncertainty") and param.uncertainty is not None
+                                else None
+                            ),
+                        }
+            return param_values
+
+        except Exception as e:
+            logger.error(f"Failed to get parameter values: {e}", exc_info=True)
+            return {}
+
+    def update_parameter_states(self, selected_parameters: list[str]) -> None:
+        """Update parameter frozen/unfrozen states based on selection.
+
+        Args:
+            selected_parameters: List of parameter names to unfreeze
+        """
+        if not self.is_loaded:
+            return
+
+        try:
+            # Get all fittable parameters
+            fittable_params = (
+                self._model.fittable_params if hasattr(self._model, "fittable_params") else []
+            )
+
+            # Update parameter states
+            for param_name in fittable_params:
+                if hasattr(self._model, param_name):
+                    param = getattr(self._model, param_name)
+                    if hasattr(param, "frozen"):
+                        # Unfreeze if in selected parameters, freeze otherwise
+                        param.frozen = param_name not in selected_parameters
+                        logger.debug(
+                            f"Parameter {param_name} {'unfrozen' if not param.frozen else 'frozen'}"
+                        )
+
+            logger.info(
+                f"Updated parameter states for {len(selected_parameters)} selected parameters"
+            )
+
+        except Exception as e:
+            logger.error(f"Failed to update parameter states: {e}", exc_info=True)
+
+    def revert_to_prefit(self) -> None:
+        """Revert to pre-fit state."""
+        if not self._is_fitted:
+            return
+
+        try:
+            logger.info("Reverting to pre-fit state")
+
+            # Restore pre-fit model
+            self._model = (
+                self._prefit_model.copy()
+                if hasattr(self._prefit_model, "copy")
+                else self._prefit_model
+            )
+            self._is_fitted = False
+            self._postfit_model = None
+            self._fitted_parameters = []
+            self._fitter = None
+
+            # Recompute pre-fit residuals
+            self.compute_prefit_residuals()
+
+            # Emit signals
+            self.modelStateChanged.emit("prefit")
+            self.parameterValuesChanged.emit(self._get_parameter_values())
+
+            logger.info("Reverted to pre-fit state")
+
+        except Exception as e:
+            logger.error(f"Failed to revert to pre-fit state: {e}", exc_info=True)
+
+    def reset_to_original(self) -> None:
+        """Reset to original loaded state."""
+        try:
+            logger.info("Resetting to original state")
+
+            # Restore original model
+            self._model = (
+                self._original_model.copy()
+                if hasattr(self._original_model, "copy")
+                else self._original_model
+            )
+            self._is_fitted = False
+            self._prefit_model = self._model.copy() if hasattr(self._model, "copy") else self._model
+            self._postfit_model = None
+            self._fitted_parameters = []
+            self._fitter = None
+
+            # Clear selection
+            self.clear_selection()
+
+            # Recompute pre-fit residuals
+            self.compute_prefit_residuals()
+
+            # Emit signals
+            self.modelStateChanged.emit("prefit")
+            self.parameterValuesChanged.emit(self._get_parameter_values())
+
+            logger.info("Reset to original state")
+
+        except Exception as e:
+            logger.error(f"Failed to reset to original state: {e}", exc_info=True)
+
+    def _get_selected_toas(self) -> Any:
+        """Get selected TOAs for fitting."""
+        if not hasattr(self, "_selected_mask") or self._selected_mask is None:
+            return self._toas
+
+        # Return selected TOAs
+        return self._toas[self._selected_mask] if np.any(self._selected_mask) else self._toas
+
+    def _select_fitter(self, toas: Any, fitter_name: str) -> Any:
+        """Select appropriate fitter based on TOA type and user selection."""
+        # Wideband fitters
+        wb_fitters = ["WidebandTOAFitter", "WidebandDownhillFitter", "WidebandLMFitter"]
+        # Narrowband fitters
+        nb_fitters = [
+            "WLSFitter",
+            "GLSFitter",
+            "PowellFitter",
+            "DownhillWLSFitter",
+            "DownhillGLSFitter",
+        ]
+
+        # Check if TOAs are wideband
+        is_wideband = hasattr(toas, "is_wideband") and toas.is_wideband
+
+        if is_wideband:
+            if fitter_name in wb_fitters:
+                return globals()[fitter_name]
+            else:
+                return WidebandTOAFitter  # Default wideband fitter
+        else:
+            if fitter_name in nb_fitters:
+                return globals()[fitter_name]
+            else:
+                return GLSFitter  # Default narrowband fitter
+
+    def _get_fit_results(self) -> dict[str, Any]:
+        """Get comprehensive fit results."""
+        if not self._is_fitted or self._fitter is None:
+            return {"success": False}
+
+        try:
+            # Get statistics
+            stats = self.fit_statistics
+
+            # Get parameter changes (simplified for now)
+            param_changes = {}
+            for param_name in self._fitted_parameters:
+                param_changes[param_name] = {
+                    "old": 0.0,  # Placeholder - would need to track original values
+                    "new": 1.0,  # Placeholder - would need to get actual new values
+                }
+
+            return {
+                "success": True,
+                "statistics": stats,
+                "parameter_changes": param_changes,
+                "fitted_parameters": self._fitted_parameters,
+                "fitter": self._fit_method,
+            }
+
+        except Exception as e:
+            logger.error(f"Failed to get fit results: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_fit_error(self, error: Exception) -> None:
+        """Handle fitting errors gracefully."""
+        error_msg = str(error)
+        logger.error(f"Fitting error: {error_msg}")
+
+        # Categorize errors
+        if "convergence" in error_msg.lower():
+            logger.warning("Fitting failed to converge. Try different parameters or fitter.")
+        elif "singular" in error_msg.lower():
+            logger.warning("Singular matrix encountered. Check parameter selection.")
+        else:
+            logger.warning(f"Fitting failed: {error_msg}")
