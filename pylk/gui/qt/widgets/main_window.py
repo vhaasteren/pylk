@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from qtpy.QtCore import QByteArray, QEvent, QSettings, Qt
 from qtpy.QtGui import QAction, QKeySequence
 from qtpy.QtWidgets import (
-    QDockWidget,
+    QCheckBox,
+    QComboBox,
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QSplitter,
     QStatusBar,
     QToolBar,
     QVBoxLayout,
@@ -20,7 +26,11 @@ from qtpy.QtWidgets import (
 
 from pylk.core.controllers.project import ProjectController
 
+from .fit_stats_widget import PlkFitStatsWidget
+from .parameter_selection_widget import PlkFitBoxesWidget
 from .plk_view import PlkView
+
+logger = logging.getLogger(__name__)
 
 
 class CentralPlaceholder(QWidget):
@@ -57,7 +67,6 @@ class MainWindow(QMainWindow):
 
         self._init_ui()
         self._restore_geometry()
-        self._ensure_dock_visibility()
 
         # Load mock project if testpulsar flag is set
         if self._testpulsar:
@@ -69,8 +78,10 @@ class MainWindow(QMainWindow):
         self._create_menus()
         self._create_toolbars()
         self._create_statusbar()
-        self._create_central()
-        self._create_docks()
+        self._create_layout()
+        # Show empty plot initially if no project is loaded
+        if not self._project_controller.is_project_open:
+            self._show_empty_plot()
 
     def _create_actions(self) -> None:
         # File actions
@@ -102,11 +113,7 @@ class MainWindow(QMainWindow):
         self.act_prefs.triggered.connect(self._on_prefs)
 
         # View
-        self.act_toggle_left_dock = QAction("Left Panel", self, checkable=True, checked=True)
-        self.act_toggle_left_dock.triggered.connect(self._toggle_left_dock)
-
-        self.act_toggle_right_dock = QAction("Right Panel", self, checkable=True, checked=True)
-        self.act_toggle_right_dock.triggered.connect(self._toggle_right_dock)
+        # View actions (dock actions removed - using integrated layout)
 
         # Help
         self.act_keyboard_shortcuts = QAction("&Keyboard Shortcuts", self)
@@ -129,9 +136,7 @@ class MainWindow(QMainWindow):
         m_edit = self.menuBar().addMenu("&Edit")
         m_edit.addAction(self.act_prefs)
 
-        m_view = self.menuBar().addMenu("&View")
-        m_view.addAction(self.act_toggle_left_dock)
-        m_view.addAction(self.act_toggle_right_dock)
+        # View menu (dock actions removed - using integrated layout)
 
         m_help = self.menuBar().addMenu("&Help")
         m_help.addAction(self.act_keyboard_shortcuts)
@@ -151,6 +156,16 @@ class MainWindow(QMainWindow):
     def _create_statusbar(self) -> None:
         sb = QStatusBar(self)
         self.setStatusBar(sb)
+
+        # Add log level dropdown to status bar
+        self.log_level_combo = QComboBox()
+        self.log_level_combo.addItems(["DEBUG", "INFO", "WARNING", "ERROR"])
+        self.log_level_combo.setCurrentText("INFO")
+        self.log_level_combo.currentTextChanged.connect(self._on_log_level_changed)
+
+        sb.addPermanentWidget(QLabel("Log Level:"))
+        sb.addPermanentWidget(self.log_level_combo)
+
         self._set_status("Ready")
 
     def _create_central(self) -> None:
@@ -159,38 +174,184 @@ class MainWindow(QMainWindow):
         self._plk_view.hide()  # Hide initially until project is loaded
         self.setCentralWidget(self._central)
 
-    def _create_docks(self) -> None:
-        # Left dock (future: file browser / project / pulsar list)
-        self.left_dock = QDockWidget("Project", self)
-        self.left_dock.setObjectName("LeftDock")
-        self.left_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
-        )
-        self.left_dock.setWidget(QLabel("Project panel placeholder"))
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.left_dock)
+    def _create_layout(self) -> None:
+        """Create the new integrated layout with parameter panel, options bar, canvas, and results."""
+        # Create central widget with custom layout
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
 
-        # Right dock (future: properties / logs / inspector)
-        self.right_dock = QDockWidget("Inspector", self)
-        self.right_dock.setObjectName("RightDock")
-        self.right_dock.setAllowedAreas(
-            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
-        )
-        self.right_dock.setWidget(QLabel("Inspector panel placeholder"))
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.right_dock)
+        # Main horizontal layout
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Connect dock visibility changes to menu bar state
-        self.left_dock.visibilityChanged.connect(self._on_left_dock_visibility_changed)
-        self.right_dock.visibilityChanged.connect(self._on_right_dock_visibility_changed)
+        # Create splitter for resizable panels
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        main_layout.addWidget(splitter)
 
-    def _ensure_dock_visibility(self) -> None:
-        """Ensure dock visibility matches menu bar state after geometry restoration."""
-        # Ensure docks are visible initially (matching menu bar state)
-        self.left_dock.show()
-        self.right_dock.show()
+        # Left panel: Parameters
+        self.parameter_panel = PlkFitBoxesWidget()
+        self.parameter_panel.setMinimumWidth(300)
+        self.parameter_panel.setMaximumWidth(400)
+        splitter.addWidget(self.parameter_panel)
 
-        # Sync menu bar state with actual dock visibility
-        self.act_toggle_left_dock.setChecked(self.left_dock.isVisible())
-        self.act_toggle_right_dock.setChecked(self.right_dock.isVisible())
+        # Right side: Vertical layout for options, canvas, results
+        right_widget = QWidget()
+        right_widget.setMinimumWidth(600)  # Ensure minimum width for canvas
+        right_layout = QVBoxLayout(right_widget)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Fitting options bar
+        self.options_bar = self._create_fitting_options_bar()
+        right_layout.addWidget(self.options_bar, 0)  # Fixed height
+
+        # Matplotlib canvas (existing PlkView)
+        self.canvas = self._create_matplotlib_canvas()
+        right_layout.addWidget(self.canvas, 1)  # Expandable
+
+        # Results panel
+        self.results_panel = self._create_results_panel()
+        right_layout.addWidget(self.results_panel, 0)  # Fixed height
+
+        # Store central placeholder as a child widget for view switching
+        self._central = CentralPlaceholder(right_widget)
+        right_layout.addWidget(self._central, 1)  # Expandable
+        self._central.hide()  # Initially hidden
+
+        splitter.addWidget(right_widget)
+
+        # Set splitter proportions (30% parameters, 70% right side)
+        splitter.setSizes([300, 700])
+
+        # Connect signals
+        self._connect_fitting_signals()
+
+    def _create_fitting_options_bar(self) -> QWidget:
+        """Create horizontal fitting options bar with two rows."""
+        bar = QWidget()
+        bar.setFixedHeight(100)  # Increased height for two rows
+        main_layout = QVBoxLayout(bar)
+        main_layout.setContentsMargins(5, 5, 5, 5)
+        main_layout.setSpacing(5)
+
+        # First row: Action buttons and fitter selection
+        first_row = QHBoxLayout()
+        first_row.setContentsMargins(0, 0, 0, 0)
+
+        # Action buttons
+        self.fit_btn = QPushButton("Fit")
+        self.refit_btn = QPushButton("Re-fit")
+        self.revert_btn = QPushButton("Revert")
+        self.reset_btn = QPushButton("Reset")
+
+        # Fitter selection
+        self.fitter_combo = QComboBox()
+        self.fitter_combo.addItems(["WLS", "GLS", "MCMC"])
+
+        # Add to first row
+        first_row.addWidget(self.fit_btn)
+        first_row.addWidget(self.refit_btn)
+        first_row.addWidget(self.revert_btn)
+        first_row.addWidget(self.reset_btn)
+        first_row.addWidget(QLabel("Fitter:"))
+        first_row.addWidget(self.fitter_combo)
+        first_row.addStretch()
+
+        # Second row: Options with multi-line checkboxes
+        second_row = QHBoxLayout()
+        second_row.setContentsMargins(0, 0, 0, 0)
+
+        # Options with multi-line text
+        self.subtract_mean_cb = QCheckBox("Subtract\nMean")
+        self.random_models_cb = QCheckBox("Random\nModels")
+        self.iterations_spin = QSpinBox()
+        self.iterations_spin.setRange(1, 1000)
+        self.iterations_spin.setValue(10)
+
+        # Add to second row
+        second_row.addWidget(self.subtract_mean_cb)
+        second_row.addWidget(self.random_models_cb)
+        second_row.addWidget(QLabel("Iterations:"))
+        second_row.addWidget(self.iterations_spin)
+        second_row.addStretch()
+
+        # Add both rows to main layout
+        main_layout.addLayout(first_row)
+        main_layout.addLayout(second_row)
+
+        return bar
+
+    def _create_matplotlib_canvas(self) -> QWidget:
+        """Create matplotlib canvas widget."""
+        # Create PlkView as the canvas
+        self._plk_view = PlkView(self)
+        # Don't show empty plot here - let the view switching handle it
+        return self._plk_view
+
+    def _create_results_panel(self) -> QWidget:
+        """Create results panel with fit statistics."""
+        panel = PlkFitStatsWidget()
+        panel.setFixedHeight(120)
+        return panel
+
+    def _connect_fitting_signals(self) -> None:
+        """Connect all fitting-related signals."""
+        # Connect parameter panel signals
+        if hasattr(self, "parameter_panel"):
+            self.parameter_panel.parameterChanged.connect(self._on_parameter_changed)
+            self.parameter_panel.componentChanged.connect(self._on_component_changed)
+
+        # Connect options bar signals
+        if hasattr(self, "fit_btn"):
+            self.fit_btn.clicked.connect(self._on_fit_requested)
+            self.refit_btn.clicked.connect(self._on_refit_requested)
+            self.revert_btn.clicked.connect(self._on_revert_requested)
+            self.reset_btn.clicked.connect(self._on_reset_requested)
+            self.fitter_combo.currentTextChanged.connect(self._on_fitter_changed)
+            self.subtract_mean_cb.toggled.connect(self._on_subtract_mean_changed)
+            self.random_models_cb.toggled.connect(self._on_random_models_changed)
+            self.iterations_spin.valueChanged.connect(self._on_iterations_changed)
+
+        # Connect results panel signals
+        if hasattr(self, "results_panel"):
+            self.results_panel.residualModeChanged.connect(self._on_residual_mode_changed)
+
+    def _force_layout_update(self) -> None:
+        """Force a complete layout update to fix sizing issues."""
+        if hasattr(self, "_plk_view"):
+            self._plk_view.updateGeometry()
+        self.updateGeometry()
+        # Force the main window to recalculate its layout
+        current_size = self.size()
+        self.resize(current_size.width() + 1, current_size.height())
+        self.resize(current_size.width() - 1, current_size.height())
+
+    def _show_empty_plot(self) -> None:
+        """Show an empty plot with default axes before loading real data."""
+        if hasattr(self, "_plk_view"):
+            # Create empty plot with default axes
+
+            # Clear any existing plot
+            self._plk_view._figure.clear()
+            ax = self._plk_view._figure.add_subplot(111)
+
+            # Set default axes ranges
+            ax.set_xlim(54000.0, 60000.0)
+            ax.set_ylim(-40, 40)
+
+            # Add labels
+            ax.set_xlabel("MJD")
+            ax.set_ylabel("Residuals (μs)")
+            ax.set_title("Pulsar Timing Residuals")
+
+            # Add grid
+            ax.grid(True, alpha=0.3)
+
+            # Refresh the canvas
+            self._plk_view._canvas.draw()
+
+            logger.debug("Displayed empty plot with default axes")
+
+    # Dock visibility methods removed - using integrated layout
 
     # ---------- Handlers ----------
     def _on_open_par(self) -> None:
@@ -307,30 +468,33 @@ class MainWindow(QMainWindow):
         print()
         print("=" * 60)
 
-    def _toggle_left_dock(self, checked: bool) -> None:
-        self.left_dock.setVisible(checked)
-
-    def _toggle_right_dock(self, checked: bool) -> None:
-        self.right_dock.setVisible(checked)
-
-    def _on_left_dock_visibility_changed(self, visible: bool) -> None:
-        """Handle left dock visibility changes to sync menu bar state."""
-        self.act_toggle_left_dock.setChecked(visible)
-
-    def _on_right_dock_visibility_changed(self, visible: bool) -> None:
-        """Handle right dock visibility changes to sync menu bar state."""
-        self.act_toggle_right_dock.setChecked(visible)
+    # Dock methods removed - using integrated layout
 
     def _connect_controller_signals(self) -> None:
         """Connect project controller signals to UI updates."""
         self._project_controller.projectLoaded.connect(self._on_project_loaded)
         self._project_controller.projectClosed.connect(self._on_project_closed)
 
+        # Connect fitting operation signals
+        self._project_controller.fitStarted.connect(self._on_fit_started)
+        self._project_controller.fitCompleted.connect(self._on_fit_completed)
+        self._project_controller.fitFailed.connect(self._on_fit_failed)
+        self._project_controller.fitProgress.connect(self._on_fit_progress)
+        self._project_controller.parametersChanged.connect(self._on_parameters_changed)
+        self._project_controller.statisticsUpdated.connect(self._on_statistics_updated)
+
+        # Fitting panel signals now handled in _connect_fitting_signals()
+
     def _on_project_loaded(self, model: Any) -> None:
         """Handle project loaded signal."""
         par_name = model.par_path.split("/")[-1] if model.par_path else "Unknown"
         tim_name = model.tim_path.split("/")[-1] if model.tim_path else "Unknown"
         self._set_status(f"Loaded PAR: {par_name} | TIM: {tim_name}")
+
+        # Connect model to parameter panel (pass underlying PINT model)
+        if hasattr(self, "parameter_panel"):
+            self.parameter_panel.set_model(model.model)
+
         self._show_plotting_view(model)
 
     def _on_project_closed(self) -> None:
@@ -339,14 +503,17 @@ class MainWindow(QMainWindow):
 
     def _show_plotting_view(self, model: Any) -> None:
         """Switch to plotting view and connect to model."""
-        self._central.hide()
-        self._plk_view.show()
-        self.setCentralWidget(self._plk_view)
+        # Hide placeholder, show canvas (canvas is already in layout)
+        if hasattr(self, "_central"):
+            self._central.hide()
+        if hasattr(self, "canvas"):
+            self.canvas.show()
 
-        # Ensure PlkView takes up proper space
-        self._plk_view._ensure_minimum_width()
-
-        self._plk_view.set_model(model)
+        # Set model and ensure proper sizing
+        if hasattr(self, "_plk_view"):
+            self._plk_view.set_model(model)
+            # Let the layout handle sizing naturally
+            self._plk_view.updateGeometry()
 
         # Enable save plot action
         self.act_save_plot.setEnabled(True)
@@ -357,9 +524,14 @@ class MainWindow(QMainWindow):
 
     def _show_placeholder_view(self) -> None:
         """Switch back to placeholder view."""
-        self._plk_view.hide()
-        self._central.show()
-        self.setCentralWidget(self._central)
+        # Only show empty plot if no project is loaded
+        if hasattr(self, "canvas"):
+            self.canvas.show()
+            # Only show empty plot if no project is currently loaded
+            if not self._project_controller.is_project_open:
+                self._show_empty_plot()
+        if hasattr(self, "_central"):
+            self._central.hide()
 
         # Disable save plot action
         self.act_save_plot.setEnabled(False)
@@ -382,6 +554,137 @@ class MainWindow(QMainWindow):
             self._set_status(
                 f"Loaded PAR: {par_name} | TIM: {tim_name} | TOAs: {n} | RMS: {rms_us:.2f} μs"
             )
+
+    def _on_fit_requested(self) -> None:
+        """Handle fit requested signal."""
+        if not self._project_controller.is_active():
+            self._set_status("No active project to fit")
+            return
+
+        # Get selected parameters from parameter panel
+        if hasattr(self, "parameter_panel"):
+            selected_params = self.parameter_panel.get_selected_parameters()
+        else:
+            selected_params = []
+
+        # Get fitting options from options bar
+        fitting_options = {
+            "fitter": self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLS",
+            "subtract_mean": (
+                self.subtract_mean_cb.isChecked() if hasattr(self, "subtract_mean_cb") else False
+            ),
+            "random_models": (
+                self.random_models_cb.isChecked() if hasattr(self, "random_models_cb") else False
+            ),
+            "iterations": self.iterations_spin.value() if hasattr(self, "iterations_spin") else 10,
+        }
+
+        # Perform fit through project controller
+        self._project_controller.perform_fit(selected_params, fitting_options)
+
+    def _on_refit_requested(self) -> None:
+        """Handle re-fit requested signal."""
+        if not self._project_controller.is_active():
+            self._set_status("No active project to re-fit")
+            return
+
+        # Perform re-fit through project controller
+        self._project_controller.perform_refit()
+
+    def _on_revert_requested(self) -> None:
+        """Handle revert requested signal."""
+        if not self._project_controller.is_active():
+            self._set_status("No active project to revert")
+            return
+
+        # Perform revert through project controller
+        self._project_controller.revert_fit()
+
+    def _on_reset_requested(self) -> None:
+        """Handle reset requested signal."""
+        if not self._project_controller.is_active():
+            self._set_status("No active project to reset")
+            return
+
+        # Perform reset through project controller
+        self._project_controller.reset_fit()
+
+    def _on_fit_started(self) -> None:
+        """Handle fit started signal."""
+        self._set_status("Fitting in progress...")
+
+    def _on_fit_completed(self, results: dict[str, Any]) -> None:
+        """Handle fit completed signal."""
+        self._set_status("Fit completed successfully")
+        # Update results panel if available
+        if hasattr(self, "results_panel"):
+            # Update statistics if provided
+            if "statistics" in results:
+                self.results_panel.update_fit_statistics(results["statistics"])
+
+            # Update parameter changes if provided
+            if "parameters" in results:
+                self.results_panel.update_parameter_changes(results["parameters"])
+
+    def _on_fit_failed(self, error_message: str) -> None:
+        """Handle fit failed signal."""
+        self._set_status(f"Fit failed: {error_message}")
+        # Error status already set in status bar
+
+    def _on_fit_progress(self, progress_message: str) -> None:
+        """Handle fit progress signal."""
+        self._set_status(progress_message)
+        # Progress status already set in status bar
+
+    def _on_parameters_changed(self, parameter_changes: dict[str, Any]) -> None:
+        """Handle parameters changed signal."""
+        if hasattr(self, "results_panel"):
+            self.results_panel.update_parameter_changes(parameter_changes)
+
+    def _on_statistics_updated(self, statistics: dict[str, Any]) -> None:
+        """Handle statistics updated signal."""
+        if hasattr(self, "results_panel"):
+            self.results_panel.update_fit_statistics(statistics)
+
+    def _on_parameter_changed(self, parameter_name: str, is_checked: bool) -> None:
+        """Handle parameter changed signal from parameter panel."""
+        # Could add parameter change tracking here if needed
+        pass
+
+    def _on_component_changed(self, component_name: str, is_checked: bool) -> None:
+        """Handle component changed signal from parameter panel."""
+        # Could add component change tracking here if needed
+        pass
+
+    def _on_fitter_changed(self, fitter_name: str) -> None:
+        """Handle fitter changed signal from options bar."""
+        # Could add fitter change tracking here if needed
+        pass
+
+    def _on_subtract_mean_changed(self, subtract_mean: bool) -> None:
+        """Handle subtract mean changed signal from options bar."""
+        # Could add option change tracking here if needed
+        pass
+
+    def _on_random_models_changed(self, random_models: bool) -> None:
+        """Handle random models changed signal from options bar."""
+        # Could add option change tracking here if needed
+        pass
+
+    def _on_iterations_changed(self, iterations: int) -> None:
+        """Handle iterations changed signal from options bar."""
+        # Could add iteration change tracking here if needed
+        pass
+
+    def _on_residual_mode_changed(self, mode: str) -> None:
+        """Handle residual mode changed signal from results panel."""
+        # Could add residual mode change tracking here if needed
+        pass
+
+    def _on_log_level_changed(self, log_level: str) -> None:
+        """Handle log level changed signal from status bar."""
+        # Could add log level change tracking here if needed
+        pass
 
     # ---------- Utilities ----------
     def _set_status(self, text: str) -> None:
