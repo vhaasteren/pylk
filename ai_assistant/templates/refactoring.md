@@ -1,6 +1,6 @@
 # Refactoring Template
 
-**Date**: YYYY-MM-DD
+**Date**: $(make datetime-date)
 **Author**: AI Assistant
 **Status**: Proposed
 **Priority**: Medium

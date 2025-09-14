@@ -94,7 +94,7 @@ api-snapshot:
 # Project status snapshot
 status-snapshot:
 	@echo "===== PROJECT STATUS =====" > status-snapshot.txt
-	@echo "Last Updated: $$(date)" >> status-snapshot.txt
+	@echo "Last Updated: $$(make -s datetime-full)" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
 	@echo "===== WORKING FEATURES =====" >> status-snapshot.txt
 	@echo "- Pre-fit residuals plotting (PAR+TIM → matplotlib)" >> status-snapshot.txt
@@ -162,6 +162,19 @@ workflow-snapshot:
 log-prompt:
 	@PROMPT="$(PROMPT)" RESPONSE="$(RESPONSE)" tools/log_prompt.sh
 
+# Date-time outputs for different use cases
+datetime-date:
+	@date '+%Y-%m-%d'
+
+datetime-full:
+	@date '+%Y-%m-%d %H:%M:%S'
+
+datetime-filename:
+	@date '+%Y-%m-%d-%H-%M-%S'
+
+# Convenience target (defaults to full format)
+datetime: datetime-full
+
 # Show shared rules
 show-rules:
 	@echo "----- prompts/shared/rules.md -----"
@@ -203,6 +216,12 @@ help:
 	@echo "  gui-snapshot      - snapshot GUI layer (framework-specific implementations) into snapshot-gui.txt"
 	@echo "  workflow-snapshot - snapshot all *.md files (main + prompts) into snapshot-workflow.txt"
 	@echo "  log-prompt        - log a manual prompt/response to prompts/log/"
+	@echo ""
+	@echo "Date-time targets:"
+	@echo "  datetime-date     - output current date in YYYY-MM-DD format"
+	@echo "  datetime-full     - output current date-time in YYYY-MM-DD HH:MM:SS format"
+	@echo "  datetime-filename - output current date-time in YYYY-MM-DD-HH-MM-SS format"
+	@echo "  datetime          - convenience target (defaults to datetime-full)"
 
 
 

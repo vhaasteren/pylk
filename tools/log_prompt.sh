@@ -10,7 +10,7 @@ fi
 
 LOG_DIR="prompts/log"
 mkdir -p "$LOG_DIR"
-LOG_FILE="$LOG_DIR/$(date +%Y-%m-%d-%H-%M-%S)-$(echo "$PROMPT" | tr ' ' '-').md"
+LOG_FILE="$LOG_DIR/$(make datetime-filename)-$(echo "$PROMPT" | tr ' ' '-').md"
 
 {
   echo "# Prompt"

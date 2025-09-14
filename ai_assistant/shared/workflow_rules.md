@@ -46,6 +46,21 @@
 - **Human approval** - Each milestone commit requires human approval
 - **Protocol violation** - Milestone completed without commit = immediate human handoff
 - **300 LOC limit** - Milestone commits make size limits meaningful
+- **Role transitions** - Commit writer determines next role based on implementation context
+- **Workflow sequence** - Implementer → Commit Writer → Human (git) → Next Role
+
+## Implementation Workflow Sequence
+**CRITICAL**: The proper sequence for implementation work is:
+
+1. **Implementer** - Completes milestone implementation
+2. **Commit Writer** - Creates milestone commit message
+3. **Human** - Handles git operations (commit, push, etc.)
+4. **Next Role** - Determined by commit writer based on context:
+   - **More milestones**: Back to Implementer
+   - **All complete**: Code Reviewer
+   - **Failed**: Postmortem Writer
+
+**Protocol Violation**: Skipping Commit Writer step = immediate human handoff
 
 ## Role Announcement Protocol
 Every AI session must start with: "Taking on role of: [role]"

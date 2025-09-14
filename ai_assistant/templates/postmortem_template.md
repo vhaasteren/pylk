@@ -1,6 +1,6 @@
 # Postmortem Analysis Template
 
-**Date**: YYYY-MM-DD
+**Date**: $(make datetime-date)
 **Feature**: [Feature name]
 **Status**: Failed/Partial Success
 

@@ -1,7 +1,7 @@
 # Milestone Summary Template
 
 **Milestone**: [Number/Name]
-**Date**: YYYY-MM-DD
+**Date**: $(make datetime-date)
 **Status**: Complete
 
 ## What Was Implemented

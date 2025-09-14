@@ -30,7 +30,8 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 6. **Update blackboard** with architectural insights
 7. **Add PAUSE line** for human verification
 8. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
-9. **Hand control back to human** when milestone is complete
+9. **Hand control to commit_writer** for milestone commit
+10. **Wait for human** to handle git operations and determine next role
 
 ## Git Commit Enforcement
 - **After milestone completion**: Call commit_writer MANDATORY (GIT COMMIT ENFORCEMENT)
@@ -39,7 +40,7 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 
 ## Role Commencement Protocol
 - **When taking on this role**: Announce "▶️ Taking on the role of **Implementer**"
-- **When milestone is complete**: Provide completion status and hand control back to human
+- **When milestone is complete**: Call commit_writer for milestone commit, then hand control to human
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to modify files. If agent mode is not available, ABORT and ask human to enable agent mode.**

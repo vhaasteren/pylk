@@ -1,6 +1,6 @@
 # Feature Proposal Template
 
-**Date**: YYYY-MM-DD
+**Date**: $(make datetime-date)
 **Author**: AI Assistant
 **Status**: Proposed
 **Priority**: High/Medium/Low

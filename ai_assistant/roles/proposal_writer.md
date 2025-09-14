@@ -88,8 +88,8 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 - [ ] **Completion Status**:
   - ✅ Job completed in full, ready for human review
   - OR
-  - ⏸️ PAUSE: Job completed partially, ready for human review
   - ▶️ NEXT: say 'continue' to let the Proposal Writer continue the job to do [specific next task]
+  - ⏸️ PAUSE: Job completed partially, ready for human review
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
