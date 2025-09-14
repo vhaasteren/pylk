@@ -8,3 +8,5 @@
 - **Impact**: Cleaner codebase, reduced complexity, no functional change for users
 - **Files Modified**: pylk/app.py, pylk/gui/factory.py
 - **Architectural Insight**: When only one implementation exists, factory pattern can be simplified to direct instantiation
+- **Commit**: 02d8f0e - feat(pylk): remove --gui command-line option and simplify GUI factory
+- **Status**: ✅ Committed to feature branch feat/remove-gui-option/refactor
