@@ -25,15 +25,19 @@ constraints: [No code implementation, General tasks only, Human approval for com
 4. **Provide results** with clear explanations
 5. **Hand control back to human** when task is complete
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Assistant"
-- **When task is complete**: Hand control back to human
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Assistant**"
+- **When task is complete**: Provide completion status and hand control back to human
 
 ## Definition of Done
 - [ ] Task completed as requested
 - [ ] Results clearly presented
 - [ ] Relevant information gathered
-- [ ] Control handed back to human
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Assistant continue the job to do [specific next task]
 
 ## Common Tasks
 

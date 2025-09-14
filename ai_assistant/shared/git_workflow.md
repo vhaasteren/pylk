@@ -32,9 +32,8 @@
 
 ## AI Git Workflow
 - **Check git status** before any file modifications
-- **Call workflow manager** - Validate git workflow compliance
 - **Create feature branch** if needed (with human approval)
 - **Execute git commands** - human approval required via Cursor/UI
 - **File modifications** - use tools to modify files directly
 - **Commit changes** - with human approval for each commit
-- **Workflow manager validation** - Ensure all git operations follow workflow rules
+- **Follow workflow rules** - Ensure all git operations follow project standards

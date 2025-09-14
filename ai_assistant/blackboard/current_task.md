@@ -1,18 +1,16 @@
 # Current Task
 
-**Task**: Implement git commit enforcement workflow
-**Role**: feature_implementer
-**Goal**: Implement comprehensive git commit enforcement after each milestone completion
-**Files to Modify**: 5 existing files
-**Files to Create**: 1 new template file
-**Status**: In Progress - Implementing git commit enforcement workflow
+**Task**: Remove redundant and confusing remarks from workflow documentation
+**Role**: implementer
+**Goal**: Clean up redundant language and confusing remarks that are remnants from workflow manager transition
+**Files to Modify**: Templates, README.md, current_task.md
+**Files to Create**: None
+**Status**: In Progress - Removing redundant "Direct Role Calling" sections and simplifying language
 
 **Implementation Requirements**:
-- Update workflow_manager.md to enforce git commit requirements
-- Update feature_implementer.md to call commit_writer after milestones
-- Update commit_writer.md to handle milestone-specific commits
-- Update current_workflow.md with new enforcement rules
-- Update workflow_rules.md with git commit enforcement
-- Create milestone_commit_template.md for consistent commits
+- Remove "Direct Role Calling" sections from all templates
+- Simplify README.md to remove redundant language
+- Clean up current_task.md to remove outdated references
+- Remove redundant "self-contained" language from role descriptions
 
-**Current Phase**: Starting implementation of Milestone 1 - Workflow Manager Protocol Updates
+**Current Phase**: Removing redundant and confusing remarks identified by reviewer

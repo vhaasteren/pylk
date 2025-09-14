@@ -26,9 +26,9 @@ constraints: [Review only, Hand to human or back to Feature Implementer]
    - **BLOCKING issues**: Hand control back to human for implementer to fix
    - **No BLOCKING issues**: Hand control back to human for approval
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Reviewer"
-- **When handing back to human**: Explicitly state "Handing control back to human"
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Reviewer**"
+- **When handing back to human**: Provide completion status and hand control back to human
 
 ## Definition of Done
 - [ ] **Scope compliance** - Only files approved in feature proposal were modified
@@ -36,8 +36,12 @@ constraints: [Review only, Hand to human or back to Feature Implementer]
 - [ ] Non-blocking suggestions provided for improvements
 - [ ] Test coverage gaps identified and documented
 - [ ] Review completed against Definition of Done criteria
-- [ ] Clear decision made (hand control back to human)
 - [ ] Blackboard updated with review insights
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Reviewer continue the job to do [specific next task]
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)

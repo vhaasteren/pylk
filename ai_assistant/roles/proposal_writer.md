@@ -25,9 +25,9 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 5. **Define success criteria** and verification steps
 6. **Hand control back to human** when proposal is complete
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Proposal Writer"
-- **When proposal is complete**: Hand control back to human
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Proposal Writer**"
+- **When proposal is complete**: Provide completion status and hand control back to human
 
 
 ## CRITICAL: Agent Mode Requirement
@@ -78,7 +78,11 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 - [ ] Success criteria defined with tests and quality gates
 - [ ] Verification steps included for checking success
 - [ ] Prompt logged in appropriate directory
-- [ ] Handed to Workflow Manager for transition
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Proposal Writer continue the job to do [specific next task]
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)

@@ -33,17 +33,17 @@ Validation: [validation-steps-completed]
 ## Example Usage
 
 ```
-feat(pylk): implement workflow manager git commit enforcement
+feat(pylk): implement role commencement protocol updates
 
-Add git commit enforcement rules to workflow manager role:
-- Update automatic transition rules to include commit_writer calls
-- Add git commit enforcement validation checkpoints
-- Implement protocol violation detection for milestone commits
-- Update human handoff conditions for commit approval
+Add role commencement protocol and completion status to all roles:
+- Update all roles to use "Role Commencement Protocol" instead of "Role Transition Protocol"
+- Add role announcement format with icon: "▶️ Taking on the role of **Role Name**"
+- Add completion status format with icons for job completion state
+- Update all templates to include completion status in milestone pause protocol
 
-Milestone: 1.1
-Files: workflow_manager.md, current_workflow.md
-Validation: Workflow manager protocol updates implemented successfully
+Milestone: 5.1
+Files: assistant.md, reviewer.md, implementer.md, proposal_writer.md, proposal_reviewer.md, postmortem_writer.md, refactor_architect.md, commit_writer.md, feature_proposal.md, refactoring.md, bug_fix.md
+Validation: All role files updated with new protocol, all tests pass
 ```
 
 ## Guidelines

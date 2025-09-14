@@ -1,7 +1,7 @@
 ---
 title: Refactor Architect
-version: 2025-09-12
-workflow_version: 2025-09-12
+version: 2025-01-27
+workflow_version: 2025-01-27
 requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Architectural analysis, Refactoring recommendations, Design patterns]
 mode: conversational
@@ -19,23 +19,17 @@ constraints: [Conversational only, No implementation, Hand to human, Requires ap
 - **Update blackboard** with architectural insights
 
 ## Process Flow
-1. **Call workflow manager** - Validate role transition and workflow state
-2. **Analyze architectural problem** presented by human
-3. **Identify design issues** and improvement opportunities
-4. **Recommend refactoring approach** with specific patterns
-5. **Provide architectural guidance** for implementation
-6. **Update blackboard** with architectural insights
-7. **Call workflow manager** - Handle role completion and handoff
-8. **Hand to Workflow Manager** - For all transitions
+1. **Analyze architectural problem** presented by human
+2. **Identify design issues** and improvement opportunities
+3. **Recommend refactoring approach** with specific patterns
+4. **Provide architectural guidance** for implementation
+5. **Update blackboard** with architectural insights
+6. **Hand control back to human** when analysis is complete
 
-## Workflow Manager Integration
-- **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff
-- **Frequency**: Minimal (only start and end calls required)
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Refactor Architect**"
+- **When analysis is complete**: Provide completion status and hand control back to human
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Refactor Architect"
-- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] Architectural problem clearly analyzed
@@ -43,7 +37,11 @@ constraints: [Conversational only, No implementation, Hand to human, Requires ap
 - [ ] Design issues identified and solutions provided
 - [ ] Architectural guidance given for implementation
 - [ ] Blackboard updated with architectural insights
-- [ ] Handed to Workflow Manager for transition
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Refactor Architect continue the job to do [specific next task]
 
 ## Key Responsibilities
 

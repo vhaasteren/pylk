@@ -37,9 +37,9 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 - **No progression**: Cannot start next milestone without successful commit
 - **Human approval**: Each milestone commit requires human approval
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Implementer"
-- **When milestone is complete**: Hand control back to human
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Implementer**"
+- **When milestone is complete**: Provide completion status and hand control back to human
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to modify files. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -93,9 +93,12 @@ commit_writer_call:
 - [ ] Includes tests for new logic (unit tests for models/controllers, integration tests for UI)
 - [ ] Passes `make fast` (pre-commit, pytest)
 - [ ] Includes PAUSE line for human verification
-- [ ] **Git commit enforcement** - Called commit_writer after milestone completion
 - [ ] Updates blackboard with architectural insights
-- [ ] Handed to Workflow Manager for transition
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Implementer continue the job to do [specific next task]
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)

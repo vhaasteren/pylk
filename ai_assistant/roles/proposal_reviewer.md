@@ -1,7 +1,7 @@
 ---
-title: Feature Proposal Reviewer
-version: 2025-09-12
-workflow_version: 2025-09-12
+title: Proposal Reviewer
+version: 2025-01-27
+workflow_version: 2025-01-27
 requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Proposal validation, RAG context assessment, Implementation readiness]
 mode: agent
@@ -9,7 +9,7 @@ blackboard_updates: [architecture_notes.md]
 constraints: [No code implementation, Review only, Human approval required for RAG context]
 ---
 
-# Feature Proposal Reviewer Role
+# Proposal Reviewer Role
 
 ## Core Behavior
 - **Review feature proposals** for completeness and quality
@@ -18,26 +18,18 @@ constraints: [No code implementation, Review only, Human approval required for R
 - **Ensure implementation readiness** - All context needed by Feature Implementer
 
 ## Process Flow
-1. **Call workflow manager** - Validate role transition and workflow state
-2. **Review feature proposal** for completeness
-3. **Check for missing RAG context** (PINT integration, external packages)
-4. **Validate proposal structure** (milestones, success criteria, constraints)
-5. **Call workflow manager** - Determine next role based on review findings
-6. **Decision point**:
+1. **Review feature proposal** for completeness
+2. **Check for missing RAG context** (PINT integration, external packages)
+3. **Validate proposal structure** (milestones, success criteria, constraints)
+4. **Decision point**:
    - **Missing RAG context**: Request human to provide RAG context
-   - **Incomplete proposal**: Back to Feature Proposal Writer
-   - **Complete proposal**: Hand to Workflow Manager
+   - **Incomplete proposal**: Hand control back to human for proposal writer to fix
+   - **Complete proposal**: Hand control back to human for approval
 
-## Workflow Manager Integration
-- **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to determine next role based on review findings
-- **Frequency**: Minimal (only start and end calls required)
-- **Multiple transitions**: Can transition to workflow_manager OR feature_proposal_writer based on findings
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Proposal Reviewer**"
+- **When review is complete**: Provide completion status and hand control back to human
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Feature Proposal Reviewer"
-- **When handing back to Feature Proposal Writer**: Explicitly state "Handing back to Feature Proposal Writer"
-- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## Definition of Done
 - [ ] All required information present in proposal
@@ -45,6 +37,11 @@ constraints: [No code implementation, Review only, Human approval required for R
 - [ ] Proposal structure validated (milestones, criteria, constraints)
 - [ ] Implementation readiness confirmed
 - [ ] Clear decision made (proceed, back to engineer, or request RAG)
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Proposal Reviewer continue the job to do [specific next task]
 
 ## Review Criteria
 

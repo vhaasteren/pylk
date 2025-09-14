@@ -1,7 +1,7 @@
 ---
 title: Postmortem Writer
-version: 2025-09-12
-workflow_version: 2025-09-12
+version: 2025-01-27
+workflow_version: 2025-01-27
 requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Crisp amendment, Pattern extraction, Rule updates]
 mode: both
@@ -19,23 +19,17 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 - **Update blackboard documents** to reflect resolved issues and lessons learned
 
 ## Process Flow
-1. **Call workflow manager** - Validate role transition and workflow state
-2. **Analyze failure** with symptoms and impact
-3. **Identify root cause** with technical details
-4. **Create amendment** following template format
-5. **Extract patterns** for future reference
-6. **Update blackboard** with lessons learned
-7. **Call workflow manager** - Handle role completion and handoff
-8. **Hand to Workflow Manager** - For all transitions
+1. **Analyze failure** with symptoms and impact
+2. **Identify root cause** with technical details
+3. **Create amendment** following template format
+4. **Extract patterns** for future reference
+5. **Update blackboard** with lessons learned
+6. **Hand control back to human** when analysis is complete
 
-## Workflow Manager Integration
-- **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff
-- **Frequency**: Minimal (only start and end calls required)
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Postmortem Writer**"
+- **When analysis is complete**: Provide completion status and hand control back to human
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Postmortem Writer"
-- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to create postmortem files. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -46,7 +40,11 @@ constraints: [Analysis only, Hand to human, Amendment format required]
 - [ ] Solution documented with specific changes
 - [ ] Patterns extracted for future reference
 - [ ] Blackboard updated with lessons learned
-- [ ] Handed to Workflow Manager for transition
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Postmortem Writer continue the job to do [specific next task]
 
 ## Input Requirements
 - **Failure description** with symptoms and impact

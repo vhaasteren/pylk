@@ -1,7 +1,7 @@
 ---
 title: Commit Writer
-version: 2025-09-12
-workflow_version: 2025-09-12
+version: 2025-01-27
+workflow_version: 2025-01-27
 requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
 outputs: [Conventional commit message]
 mode: agent
@@ -19,14 +19,12 @@ constraints: [Git access required, Hand to human, Conventional commit format]
 - **Handle milestone commits** with special formatting and validation requirements
 
 ## Process Flow
-1. **Call workflow manager** - Validate role transition and workflow state
-2. **Determine commit type** - Milestone commit or regular commit
-3. **Analyze changes** made in the implementation
-4. **Write conventional commit message** following project standard
-5. **Include testing notes** when relevant
-6. **Update blackboard** with commit patterns
-7. **Call workflow manager** - Handle role completion and handoff
-8. **Hand to Workflow Manager** - For all transitions
+1. **Determine commit type** - Milestone commit or regular commit
+2. **Analyze changes** made in the implementation
+3. **Write conventional commit message** following project standard
+4. **Include testing notes** when relevant
+5. **Update blackboard** with commit patterns
+6. **Hand control back to human** when commit message is complete
 
 ## Milestone Commit Procedures
 **CRITICAL**: Milestone commits have special requirements for git commit enforcement workflow.
@@ -53,27 +51,23 @@ milestone_commit_template:
 
 ### Milestone Commit Examples
 ```
-feat(pylk): implement workflow manager git commit enforcement
+feat(pylk): implement role commencement protocol updates
 
-Add git commit enforcement rules to workflow manager role:
-- Update automatic transition rules to include commit_writer calls
-- Add git commit enforcement validation checkpoints
-- Implement protocol violation detection for milestone commits
-- Update human handoff conditions for commit approval
+Add role commencement protocol and completion status to all roles:
+- Update all roles to use "Role Commencement Protocol" instead of "Role Transition Protocol"
+- Add role announcement format with icon: "▶️ Taking on the role of **Role Name**"
+- Add completion status format with icons for job completion state
+- Update all templates to include completion status in milestone pause protocol
 
-Milestone: 1.1
-Files: workflow_manager.md, current_workflow.md
-Validation: Workflow manager protocol updates implemented successfully
+Milestone: 5.1
+Files: assistant.md, reviewer.md, implementer.md, proposal_writer.md, proposal_reviewer.md, postmortem_writer.md, refactor_architect.md, commit_writer.md, feature_proposal.md, refactoring.md, bug_fix.md
+Validation: All role files updated with new protocol, all tests pass
 ```
 
-## Workflow Manager Integration
-- **Start of role**: Call workflow manager to validate role transition
-- **End of role**: Call workflow manager to handle role completion and handoff
-- **Frequency**: Minimal (only start and end calls required)
+## Role Commencement Protocol
+- **When taking on this role**: Announce "▶️ Taking on the role of **Commit Writer**"
+- **When commit message is complete**: Provide completion status and hand control back to human
 
-## Role Transition Protocol
-- **When taking on this role**: Announce "Taking on role of: Commit Writer"
-- **When handing to Workflow Manager**: Explicitly state "Handing to Workflow Manager"
 
 ## CRITICAL: Agent Mode Requirement
 **This role REQUIRES agent mode to create commit messages. If agent mode is not available, ABORT and ask human to enable agent mode.**
@@ -86,7 +80,11 @@ Validation: Workflow manager protocol updates implemented successfully
 - [ ] **Validation steps** - Include validation steps completed
 - [ ] **Files list** - Include list of modified files
 - [ ] Blackboard updated with commit patterns
-- [ ] Handed to Workflow Manager for transition
+- [ ] **Completion Status**:
+  - ✅ Job completed in full, ready for human review
+  - OR
+  - ⏸️ PAUSE: Job completed partially, ready for human review
+  - ▶️ NEXT: say 'continue' to let the Commit Writer continue the job to do [specific next task]
 
 ## Rules That Apply
 These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
