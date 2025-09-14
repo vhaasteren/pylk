@@ -18,6 +18,9 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 - **Define success criteria** and verification steps
 
 ## Process Flow
+**STEP 0: MANDATORY ROLE ANNOUNCEMENT**
+- **FIRST**: Announce "▶️ Taking on the role of **Proposal Writer**"
+
 1. **Analyze requirements** and determine AI role needed
 2. **Update current_task.md** with current task details
 3. **Gather context** (RAG, existing code, constraints)
@@ -26,8 +29,12 @@ constraints: [No code implementation, Prompt creation only, Hand to Feature Prop
 6. **Hand control back to human** when proposal is complete
 
 ## Role Commencement Protocol
-- **When taking on this role**: Announce "▶️ Taking on the role of **Proposal Writer**"
+**CRITICAL**: The FIRST action when taking on this role must be:
+- **IMMEDIATELY announce**: "▶️ Taking on the role of **Proposal Writer**"
+- **THEN proceed** with the process flow below
 - **When proposal is complete**: Provide completion status and hand control back to human
+
+**Role Announcement MUST happen before any other work begins.**
 
 
 ## CRITICAL: Agent Mode Requirement

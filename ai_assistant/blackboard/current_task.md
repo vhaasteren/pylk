@@ -1,16 +1,17 @@
 # Current Task
 
-**Task**: Remove redundant and confusing remarks from workflow documentation
-**Role**: implementer
-**Goal**: Clean up redundant language and confusing remarks that are remnants from workflow manager transition
-**Files to Modify**: Templates, README.md, current_task.md
-**Files to Create**: None
-**Status**: In Progress - Removing redundant "Direct Role Calling" sections and simplifying language
+**Task**: Create feature proposal for makefile date-time functionality
+**Role**: proposal_writer
+**Goal**: Write a proposal for adding date-time output functionality to the makefile for automatic date usage in proposals and documents
+**Files to Modify**: None
+**Files to Create**: prompts/proposed/makefile_datetime_feature.md
+**Status**: In Progress - Creating comprehensive feature proposal
 
 **Implementation Requirements**:
-- Remove "Direct Role Calling" sections from all templates
-- Simplify README.md to remove redundant language
-- Clean up current_task.md to remove outdated references
-- Remove redundant "self-contained" language from role descriptions
+- Analyze current makefile structure and date usage patterns
+- Define new makefile target for date-time output
+- Specify file modifications needed
+- Create structured proposal following template format
+- Define success criteria and implementation approach
 
-**Current Phase**: Removing redundant and confusing remarks identified by reviewer
+**Current Phase**: Analyzing requirements and creating proposal structure
