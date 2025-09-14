@@ -147,10 +147,17 @@ These rules apply: [../shared/workflow_rules.md](../shared/workflow_rules.md)
 - **Review criteria** for code quality
 
 ### 5. Log the Prompt
-- **Save prompt file** in `prompts/log/` directory
-- **Use descriptive filename** with date and feature name
+- **Save prompt file** in `prompts/proposed/` directory
+- **Use descriptive filename** with date prefix: `$(make datetime-date)-<feature-name>.md`
 - **Include metadata** (version, dependencies, etc.)
 - **Reference in amendments** if needed
+
+### 6. Proposal Filename Creation
+**CRITICAL**: Feature proposal filenames MUST start with date prefix:
+- **Format**: `YYYY-MM-DD-<feature-name>.md`
+- **Date source**: Use `make datetime-date` to get current date
+- **Example**: `2025-01-27-workflow-simplification-plan.md`
+- **Location**: Save in `./ai_assistant/prompts/proposed/` directory
 
 ## Prompt Templates
 

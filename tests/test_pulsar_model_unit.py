@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from pylk.models.pulsar import PINT_AVAILABLE, PulsarModel
+from pylk.core.models.pulsar import PINT_AVAILABLE, PulsarModel
 
 
 class TestPulsarModel:
@@ -116,7 +116,7 @@ class TestPulsarModel:
         result = model.compute_prefit_residuals()
         assert result == {}
 
-    @patch("pylk.models.pulsar.logger")
+    @patch("pylk.core.models.pulsar.logger")
     def test_compute_prefit_residuals_error_handling(self, mock_logger):
         """Test error handling in compute_prefit_residuals."""
         model = PulsarModel()
@@ -128,7 +128,7 @@ class TestPulsarModel:
         model._toas.get_errors.return_value.value = np.array([1.0])
 
         # Mock residuals to raise an error
-        with patch("pylk.models.pulsar.Residuals", side_effect=Exception("Test error")):
+        with patch("pylk.core.models.pulsar.Residuals", side_effect=Exception("Test error")):
             result = model.compute_prefit_residuals()
             assert result == {}
             mock_logger.error.assert_called()

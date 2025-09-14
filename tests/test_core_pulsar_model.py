@@ -15,7 +15,7 @@ class TestCorePulsarModel:
     def test_initialization(self) -> None:
         """Test model initialization."""
         model = PulsarModel()
-        assert not model.is_loaded()
+        assert not model.is_loaded
         assert model.get_data()["model"] is None
         assert model.get_data()["toas"] is None
 
@@ -42,7 +42,7 @@ class TestCorePulsarModel:
         assert model._toas is None
         assert model._par_path is None
         assert model._tim_path is None
-        assert not model.is_loaded()
+        assert not model.is_loaded
 
     def test_get_data(self) -> None:
         """Test getting model data."""
@@ -87,7 +87,7 @@ class TestCorePulsarModel:
 
         model.load("test.par", "test.tim")
 
-        assert model.is_loaded()
+        assert model.is_loaded
         assert model.model == mock_model
         assert model.toas == mock_toas
         assert model.par_path == "/workspaces/pylk/test.par"
@@ -108,7 +108,7 @@ class TestCorePulsarModel:
             model.load("test.par", "test.tim")
 
         # Model should be cleared after failure
-        assert not model.is_loaded()
+        assert not model.is_loaded
 
     def test_compute_prefit_residuals_not_loaded(self) -> None:
         """Test compute_prefit_residuals when no data is loaded."""

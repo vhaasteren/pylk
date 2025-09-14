@@ -205,19 +205,19 @@ class TestPlkView:
 
     def test_size_policy_set(self, view):
         """Test that proper size policies are set."""
-        from qtpy.QtWidgets import QSizePolicy
+        from PyQt6.QtWidgets import QSizePolicy
 
         # Check that the widget has expanding size policy
-        assert view.sizePolicy().horizontalPolicy() == QSizePolicy.Expanding
-        assert view.sizePolicy().verticalPolicy() == QSizePolicy.Expanding
+        assert view.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
+        assert view.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
 
         # Check that the canvas has expanding size policy
-        assert view._canvas.sizePolicy().horizontalPolicy() == QSizePolicy.Expanding
-        assert view._canvas.sizePolicy().verticalPolicy() == QSizePolicy.Expanding
+        assert view._canvas.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
+        assert view._canvas.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
 
     def test_minimum_width_ensured(self, view):
         """Test that _ensure_minimum_width works correctly."""
-        from qtpy.QtWidgets import QWidget
+        from PyQt6.QtWidgets import QWidget
 
         # Create a real parent widget
         parent = QWidget()

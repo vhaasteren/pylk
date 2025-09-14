@@ -7,9 +7,9 @@ import sys
 import traceback
 from typing import Any
 
-from qtpy.QtCore import QCoreApplication, Qt
-from qtpy.QtGui import QIcon
-from qtpy.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtCore import QCoreApplication, Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from .core.logging_config import configure_logging
 from .core.user_interaction import handle_x11_fix_interaction
@@ -63,7 +63,7 @@ def _configure_qt() -> None:
     try:
         policy_enum = getattr(Qt, "HighDpiScaleFactorRoundingPolicy", None)
         if policy_enum is not None:
-            from qtpy.QtGui import QGuiApplication
+            from PyQt6.QtGui import QGuiApplication
 
             QGuiApplication.setHighDpiScaleFactorRoundingPolicy(policy_enum.PassThrough)
     except Exception:

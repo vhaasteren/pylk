@@ -46,7 +46,7 @@ class PulsarModel(QObject):
     """Core model for pulsar data loaded from PAR+TIM files (GUI-agnostic)."""
 
     # Qt signals
-    selectionChanged = pyqtSignal(object)  # Boolean array of selected TOAs
+    selectionChanged = pyqtSignal(np.ndarray)  # Boolean array of selected TOAs
     residualsChanged = pyqtSignal(dict)  # Residuals data
     modelChanged = pyqtSignal()  # Model parameters changed
     toasChanged = pyqtSignal()  # TOA data changed
@@ -89,6 +89,7 @@ class PulsarModel(QObject):
         """Path to the loaded TIM file."""
         return self._tim_path
 
+    @property
     def is_loaded(self) -> bool:
         """True if both PAR and TIM files are loaded."""
         return self._model is not None and self._toas is not None
@@ -194,7 +195,7 @@ class PulsarModel(QObject):
         Returns:
             dict with keys: mjd, res, err, rms_us, n
         """
-        if not self.is_loaded():
+        if not self.is_loaded:
             logger.warning("No model or TOAs loaded")
             return {}
 
@@ -338,24 +339,20 @@ class PulsarModel(QObject):
         """Boolean array of selected TOAs."""
         if not hasattr(self, "_selected_mask"):
             self._selected_mask = np.array([], dtype=bool)
-        if self._selected_mask is None and self.is_loaded():
+        if self._selected_mask is None and self.is_loaded:
             self._selected_mask = np.zeros(len(self._toas), dtype=bool)
         return self._selected_mask if self._selected_mask is not None else np.array([], dtype=bool)
 
     @property
     def selected_toas(self) -> Any:
         """PINT TOAs object for selected TOAs."""
-        if (
-            not self.is_loaded()
-            or not hasattr(self, "_selected_mask")
-            or self._selected_mask is None
-        ):
+        if not self.is_loaded or not hasattr(self, "_selected_mask") or self._selected_mask is None:
             return None
         return self._toas[self._selected_mask] if np.any(self._selected_mask) else None
 
     def set_selection(self, mask: np.ndarray) -> None:
         """Set the selection mask for TOAs."""
-        if not self.is_loaded():
+        if not self.is_loaded:
             logger.warning("No TOAs loaded, cannot set selection")
             return
 
@@ -371,7 +368,7 @@ class PulsarModel(QObject):
 
     def toggle_selection(self, index: int) -> None:
         """Toggle selection of a single TOA."""
-        if not self.is_loaded():
+        if not self.is_loaded:
             logger.warning("No TOAs loaded, cannot toggle selection")
             return
 
@@ -397,7 +394,7 @@ class PulsarModel(QObject):
 
     def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
         """Select TOAs within a rectangular area."""
-        if not self.is_loaded():
+        if not self.is_loaded:
             logger.warning("No TOAs loaded, cannot select area")
             return
 
@@ -420,11 +417,7 @@ class PulsarModel(QObject):
 
     def delete_selected_toas(self) -> None:
         """Delete all selected TOAs from the dataset."""
-        if (
-            not self.is_loaded()
-            or not hasattr(self, "_selected_mask")
-            or self._selected_mask is None
-        ):
+        if not self.is_loaded or not hasattr(self, "_selected_mask") or self._selected_mask is None:
             logger.warning("No TOAs loaded or no selection, cannot delete")
             return
 
@@ -468,7 +461,7 @@ class PulsarModel(QObject):
 
     def delete_toa(self, index: int) -> None:
         """Delete a specific TOA by index from the dataset."""
-        if not self.is_loaded():
+        if not self.is_loaded:
             logger.warning("No TOAs loaded, cannot delete")
             return
 
