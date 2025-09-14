@@ -103,7 +103,6 @@ status-snapshot:
 	@echo "- Real-time status bar updates" >> status-snapshot.txt
 	@echo "- Proper widget sizing (80% minimum width)" >> status-snapshot.txt
 	@echo "- Multi-GUI Architecture with core/gui separation" >> status-snapshot.txt
-	@echo "- Command-line GUI selection (--gui option)" >> status-snapshot.txt
 	@echo "- Application factory pattern for GUI frameworks" >> status-snapshot.txt
 	@echo "- X11 Forwarding Detection and auto-fix" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
@@ -123,7 +122,6 @@ status-snapshot:
 	@echo "  - Qt Adapters: QtPulsarModelAdapter, QtProjectControllerAdapter" >> status-snapshot.txt
 	@echo "  - Qt Widgets: MainWindow, PlkView (matplotlib)" >> status-snapshot.txt
 	@echo "  - Factory Pattern: GuiFactory for framework selection" >> status-snapshot.txt
-	@echo "- Command-line: --gui option for GUI framework selection" >> status-snapshot.txt
 	@echo "" >> status-snapshot.txt
 	@echo "===== TEST STATUS =====" >> status-snapshot.txt
 	@make fast 2>&1 | tail -1 >> status-snapshot.txt

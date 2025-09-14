@@ -99,12 +99,6 @@ def _parse_arguments(argv: list[str]) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="Pylk - PINT GUI")
     parser.add_argument(
-        "--gui",
-        choices=GuiFactory.get_supported_frameworks(),
-        default="qt",
-        help="GUI framework to use (default: qt)",
-    )
-    parser.add_argument(
         "--version",
         action="version",
         version="Pylk 0.1.0",  # This should be imported from __version__
@@ -145,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Create main window using factory
     try:
-        win = GuiFactory.create_main_window(args.gui, testpulsar=args.testpulsar)
+        win = GuiFactory.create_main_window(testpulsar=args.testpulsar)
         win.show()
         return app.exec()
     except (ValueError, NotImplementedError) as e:

@@ -23,7 +23,7 @@ Based on the codebase analysis, the current Pylk architecture follows a clean se
 **GUI Layer:**
 - `MainWindow` handles file operations and project management
 - `PlkView` displays plots and handles user interactions
-- Command-line parsing in `pylk/app.py` with `--gui` option
+- Command-line parsing in `pylk/app.py`
 
 ### PINT Dependencies Identified
 

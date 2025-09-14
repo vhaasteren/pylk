@@ -1,3 +1,10 @@
 # Architecture Notes
 
-Empty at start - will be populated with architectural hints and addendums as needed.
+## GUI Framework Simplification (2025-01-27)
+
+**Issue Resolved**: ✅ Removed --gui command-line option complexity
+- **Root Cause**: --gui option was designed for multiple GUI frameworks but only Qt was implemented
+- **Solution**: Simplified GuiFactory to only support Qt, removed unnecessary framework selection logic
+- **Impact**: Cleaner codebase, reduced complexity, no functional change for users
+- **Files Modified**: pylk/app.py, pylk/gui/factory.py
+- **Architectural Insight**: When only one implementation exists, factory pattern can be simplified to direct instantiation

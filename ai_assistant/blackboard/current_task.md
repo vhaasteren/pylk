@@ -1,17 +1,18 @@
 # Current Task
 
-**Task**: Create feature proposal for makefile date-time functionality
-**Role**: proposal_writer
-**Goal**: Write a proposal for adding date-time output functionality to the makefile for automatic date usage in proposals and documents
-**Files to Modify**: None
-**Files to Create**: prompts/proposed/makefile_datetime_feature.md
-**Status**: In Progress - Creating comprehensive feature proposal
+**Task**: Implement removal of --gui command-line option
+**Role**: implementer
+**Goal**: Remove the --gui command-line option from pylk since Qt is now the default and only GUI framework
+**Files to Modify**: pylk/app.py, pylk/gui/factory.py, Makefile, AI assistant prompts
+**Files to Create**: None
+**Status**: In Progress - Implementing milestone 1
 
 **Implementation Requirements**:
-- Analyze current makefile structure and date usage patterns
-- Define new makefile target for date-time output
-- Specify file modifications needed
-- Create structured proposal following template format
-- Define success criteria and implementation approach
+- Remove --gui argument from pylk/app.py argument parser
+- Remove gui_framework parameter from GuiFactory.create_main_window()
+- Remove get_supported_frameworks() method from GuiFactory
+- Update method calls to not pass args.gui parameter
+- Remove GUI framework selection logic
+- Clean up documentation references
 
-**Current Phase**: Milestone 4 - Comprehensive testing and validation
+**Current Phase**: Milestone 1 - Remove --gui option and simplify factory
