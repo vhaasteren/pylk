@@ -273,25 +273,28 @@ class MainWindow(QMainWindow):
 
     def _connect_fitting_signals(self) -> None:
         """Connect all fitting-related signals."""
-        # Connect parameter panel signals
-        if hasattr(self, "parameter_panel"):
-            self.parameter_panel.parameterChanged.connect(self._on_parameter_changed)
-            self.parameter_panel.componentChanged.connect(self._on_component_changed)
+        try:
+            # Connect parameter panel signals
+            if hasattr(self, "parameter_panel"):
+                self.parameter_panel.parameterChanged.connect(self._on_parameter_changed)
+                self.parameter_panel.componentChanged.connect(self._on_component_changed)
 
-        # Connect options bar signals
-        if hasattr(self, "fit_btn"):
-            self.fit_btn.clicked.connect(self._on_fit_requested)
-            self.refit_btn.clicked.connect(self._on_refit_requested)
-            self.revert_btn.clicked.connect(self._on_revert_requested)
-            self.reset_btn.clicked.connect(self._on_reset_requested)
-            self.fitter_combo.currentTextChanged.connect(self._on_fitter_changed)
-            self.subtract_mean_cb.toggled.connect(self._on_subtract_mean_changed)
-            self.random_models_cb.toggled.connect(self._on_random_models_changed)
-            self.iterations_spin.valueChanged.connect(self._on_iterations_changed)
+            # Connect options bar signals
+            if hasattr(self, "fit_btn"):
+                self.fit_btn.clicked.connect(self._on_fit_requested)
+                self.refit_btn.clicked.connect(self._on_refit_requested)
+                self.revert_btn.clicked.connect(self._on_revert_requested)
+                self.reset_btn.clicked.connect(self._on_reset_requested)
+                self.fitter_combo.currentTextChanged.connect(self._on_fitter_changed)
+                self.subtract_mean_cb.toggled.connect(self._on_subtract_mean_changed)
+                self.random_models_cb.toggled.connect(self._on_random_models_changed)
+                self.iterations_spin.valueChanged.connect(self._on_iterations_changed)
 
-        # Connect results panel signals
-        if hasattr(self, "results_panel"):
-            self.results_panel.residualModeChanged.connect(self._on_residual_mode_changed)
+            # Connect results panel signals
+            if hasattr(self, "results_panel"):
+                self.results_panel.residualModeChanged.connect(self._on_residual_mode_changed)
+        except Exception as e:
+            logger.error(f"Error connecting fitting signals: {e}", exc_info=True)
 
     def _force_layout_update(self) -> None:
         """Force a complete layout update to fix sizing issues."""
@@ -538,57 +541,81 @@ class MainWindow(QMainWindow):
 
     def _on_fit_requested(self) -> None:
         """Handle fit requested signal."""
-        if not self._project_controller.is_active():
-            self._set_status("No active project to fit")
-            return
+        try:
+            if not self._project_controller.is_active():
+                self._set_status("No active project to fit")
+                return
 
-        # Get selected parameters from parameter panel
-        if hasattr(self, "parameter_panel"):
-            selected_params = self.parameter_panel.get_selected_parameters()
-        else:
-            selected_params = []
+            # Get selected parameters from parameter panel
+            if hasattr(self, "parameter_panel"):
+                selected_params = self.parameter_panel.get_selected_parameters()
+            else:
+                selected_params = []
 
-        # Get fitting options from options bar
-        fitting_options = {
-            "fitter": self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLS",
-            "subtract_mean": (
-                self.subtract_mean_cb.isChecked() if hasattr(self, "subtract_mean_cb") else False
-            ),
-            "random_models": (
-                self.random_models_cb.isChecked() if hasattr(self, "random_models_cb") else False
-            ),
-            "iterations": self.iterations_spin.value() if hasattr(self, "iterations_spin") else 10,
-        }
+            # Get fitting options from options bar
+            fitting_options = {
+                "fitter": (
+                    self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLS"
+                ),
+                "subtract_mean": (
+                    self.subtract_mean_cb.isChecked()
+                    if hasattr(self, "subtract_mean_cb")
+                    else False
+                ),
+                "random_models": (
+                    self.random_models_cb.isChecked()
+                    if hasattr(self, "random_models_cb")
+                    else False
+                ),
+                "iterations": (
+                    self.iterations_spin.value() if hasattr(self, "iterations_spin") else 10
+                ),
+            }
 
-        # Perform fit through project controller
-        self._project_controller.perform_fit(selected_params, fitting_options)
+            # Perform fit through project controller
+            self._project_controller.perform_fit(selected_params, fitting_options)
+        except Exception as e:
+            logger.error(f"Error in fit requested handler: {e}", exc_info=True)
+            self._set_status(f"Fit error: {str(e)}")
 
     def _on_refit_requested(self) -> None:
         """Handle re-fit requested signal."""
-        if not self._project_controller.is_active():
-            self._set_status("No active project to re-fit")
-            return
+        try:
+            if not self._project_controller.is_active():
+                self._set_status("No active project to re-fit")
+                return
 
-        # Perform re-fit through project controller
-        self._project_controller.perform_refit()
+            # Perform re-fit through project controller
+            self._project_controller.perform_refit()
+        except Exception as e:
+            logger.error(f"Error in refit requested handler: {e}", exc_info=True)
+            self._set_status(f"Re-fit error: {str(e)}")
 
     def _on_revert_requested(self) -> None:
         """Handle revert requested signal."""
-        if not self._project_controller.is_active():
-            self._set_status("No active project to revert")
-            return
+        try:
+            if not self._project_controller.is_active():
+                self._set_status("No active project to revert")
+                return
 
-        # Perform revert through project controller
-        self._project_controller.revert_fit()
+            # Perform revert through project controller
+            self._project_controller.revert_fit()
+        except Exception as e:
+            logger.error(f"Error in revert requested handler: {e}", exc_info=True)
+            self._set_status(f"Revert error: {str(e)}")
 
     def _on_reset_requested(self) -> None:
         """Handle reset requested signal."""
-        if not self._project_controller.is_active():
-            self._set_status("No active project to reset")
-            return
+        try:
+            if not self._project_controller.is_active():
+                self._set_status("No active project to reset")
+                return
 
-        # Perform reset through project controller
-        self._project_controller.reset_fit()
+            # Perform reset through project controller
+            self._project_controller.reset_fit()
+        except Exception as e:
+            logger.error(f"Error in reset requested handler: {e}", exc_info=True)
+            self._set_status(f"Reset error: {str(e)}")
 
     def _on_fit_started(self) -> None:
         """Handle fit started signal."""

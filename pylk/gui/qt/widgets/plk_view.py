@@ -139,6 +139,9 @@ class PlkView(QWidget):
         Args:
             model: PulsarModel instance with Qt signals
         """
+        # Track if this is a new model (different from current)
+        is_new_model = self._model is not model
+
         if self._model:
             # Disconnect from previous model
             try:
@@ -161,9 +164,10 @@ class PlkView(QWidget):
             hasattr(self._model, "residuals")
             and getattr(self._model, "residuals", None) is not None
         ):
-            self._plot_current_residuals()
+            # Pass the new model flag to control zoom behavior
+            self._plot_current_residuals(is_new_model=is_new_model)
 
-    def _plot_current_residuals(self) -> None:
+    def _plot_current_residuals(self, is_new_model: bool = False) -> None:
         """Plot current residuals from the connected model."""
         if (
             not self._model
@@ -184,7 +188,14 @@ class PlkView(QWidget):
                 f"_plot_current_residuals - data extracted: mjd={len(mjd)}, res={len(res_us)}, err={len(err_us)}"
             )
 
-            payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
+            payload = {
+                "mjd": mjd,
+                "res": res_us,
+                "err": err_us,
+                "rms_us": rms_us,
+                "n": n,
+                "is_new_model": is_new_model,
+            }
 
             # Use the existing plotting method
             self.on_residuals_changed(payload)
@@ -238,13 +249,19 @@ class PlkView(QWidget):
             # Store residuals data for selection updates
             self._current_residuals = payload
 
-            # Preserve zoom limits only if there's meaningful data plotted
+            # Check if this is a new model - if so, don't preserve zoom
+            is_new_model = payload.get("is_new_model", False)
+
+            # Preserve zoom limits only if there's meaningful data plotted AND it's not a new model
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
-            has_existing_data = len(self._ax.get_lines()) > 0 or len(self._ax.collections) > 0
-            # Only preserve zoom if we have data AND the limits are not the default (0,1) range
-            has_meaningful_zoom = has_existing_data and not (
-                xlim == (0.0, 1.0) and ylim == (0.0, 1.0)
+            # Check if we have meaningful zoom by looking at the current limits
+            # Don't check for lines/collections since we're about to clear them
+            has_meaningful_zoom = (
+                not is_new_model
+                and not (xlim == (0.0, 1.0) and ylim == (0.0, 1.0))
+                and xlim[0] != xlim[1]
+                and ylim[0] != ylim[1]
             )
 
             # Clear previous plot
@@ -462,6 +479,8 @@ class PlkView(QWidget):
                 index = self._coord_to_point(event.xdata, event.ydata)
                 if index is not None:
                     self._model.toggle_selection(index)
+                else:
+                    logger.debug("Click not on a TOA, preserving current selection")
             else:
                 logger.debug("No drag_start, no selection")
 
@@ -499,17 +518,22 @@ class PlkView(QWidget):
         )
 
         # Convert matplotlib event to Qt event and delegate to Qt handler
-        qt_key = self._map_matplotlib_key_to_qt(event.key)
-        if qt_key is not None:
-            logger.debug(
-                f"Matplotlib key '{event.key}' mapped to Qt key {qt_key}, delegating to Qt handler"
-            )
-            from PyQt6.QtGui import QKeyEvent
+        try:
+            qt_key = self._map_matplotlib_key_to_qt(event.key)
+            if qt_key is not None:
+                logger.debug(
+                    f"Matplotlib key '{event.key}' mapped to Qt key {qt_key}, delegating to Qt handler"
+                )
+                from PyQt6.QtGui import QKeyEvent
 
-            qt_event = QKeyEvent(QKeyEvent.KeyPress, qt_key, Qt.KeyboardModifier.NoModifier)
-            self.keyPressEvent(qt_event)
-        else:
-            logger.debug(f"Matplotlib key '{event.key}' not mapped, ignoring")
+                qt_event = QKeyEvent(
+                    QKeyEvent.Type.KeyPress, qt_key, Qt.KeyboardModifier.NoModifier
+                )
+                self.keyPressEvent(qt_event)
+            else:
+                logger.debug(f"Matplotlib key '{event.key}' not mapped, ignoring")
+        except Exception as e:
+            logger.error(f"Error handling matplotlib key press: {e}", exc_info=True)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Handle Qt key press events (like Qtip does)."""

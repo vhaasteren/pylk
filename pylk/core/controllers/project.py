@@ -40,7 +40,7 @@ class ProjectController(QObject):
 
     def is_active(self) -> bool:
         """Check if the controller is active."""
-        return self._model is not None and self._model.is_loaded()
+        return self._model is not None and self._model.is_loaded
 
     def is_project_open(self) -> bool:
         """True if a project is currently open."""
