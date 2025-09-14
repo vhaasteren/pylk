@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from qtpy.QtCore import QObject, Signal
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..models.pulsar import PulsarModel
 
@@ -13,16 +13,16 @@ class ProjectController(QObject):
     """Core controller for managing project state and coordinating model/view (GUI-agnostic)."""
 
     # Qt signals
-    projectLoaded = Signal(object)  # PulsarModel
-    projectClosed = Signal()  # Project closed
+    projectLoaded = pyqtSignal(object)  # PulsarModel
+    projectClosed = pyqtSignal()  # Project closed
 
     # Fitting operation signals
-    fitStarted = Signal()  # Fitting operation started
-    fitCompleted = Signal(dict)  # Fitting completed with results
-    fitFailed = Signal(str)  # Fitting failed with error message
-    fitProgress = Signal(str)  # Fitting progress updates
-    parametersChanged = Signal(dict)  # Parameter changes
-    statisticsUpdated = Signal(dict)  # Fit statistics updated
+    fitStarted = pyqtSignal()  # Fitting operation started
+    fitCompleted = pyqtSignal(dict)  # Fitting completed with results
+    fitFailed = pyqtSignal(str)  # Fitting failed with error message
+    fitProgress = pyqtSignal(str)  # Fitting progress updates
+    parametersChanged = pyqtSignal(dict)  # Parameter changes
+    statisticsUpdated = pyqtSignal(dict)  # Fit statistics updated
 
     def __init__(self, parent: QObject | None = None) -> None:
         """Initialize the project controller.
