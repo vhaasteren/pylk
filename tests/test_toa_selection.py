@@ -2,8 +2,8 @@
 
 import numpy as np
 
+from pylk.core.models.pulsar import PulsarModel
 from pylk.gui.qt.widgets.plk_view import PlkView
-from pylk.models.pulsar import PulsarModel
 
 
 class TestPulsarModelSelection:
@@ -13,8 +13,8 @@ class TestPulsarModelSelection:
         """Test that selection mask is properly initialized."""
         model = PulsarModel()
 
-        # Initially no selection mask
-        assert model._selected_mask is None
+        # Initially no selection mask attribute
+        assert not hasattr(model, "_selected_mask")
 
         # After loading data, selection mask should be initialized
         # We'll test this with a mock since we don't have PINT available in tests

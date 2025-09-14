@@ -5,8 +5,8 @@ import sys
 
 from qtpy.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
 
+from pylk.core.models.pulsar import PulsarModel
 from pylk.gui.qt.widgets.plk_view import PlkView
-from pylk.models.pulsar import PulsarModel
 
 
 class DemoWindow(QMainWindow):
