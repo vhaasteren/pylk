@@ -12,7 +12,8 @@ __all__ = [
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
-    from typing import Tuple, Union
+    from typing import Tuple
+    from typing import Union
 
     VERSION_TUPLE = Tuple[Union[int, str], ...]
     COMMIT_ID = Union[str, None]
@@ -27,7 +28,7 @@ version_tuple: VERSION_TUPLE
 commit_id: COMMIT_ID
 __commit_id__: COMMIT_ID
 
-__version__ = version = "0.1.dev83+g1b98e832d.d20250912"
-__version_tuple__ = version_tuple = (0, 1, "dev83", "g1b98e832d.d20250912")
+__version__ = version = '0.1.dev144+g42c3ce079.d20250914'
+__version_tuple__ = version_tuple = (0, 1, 'dev144', 'g42c3ce079.d20250914')
 
-__commit_id__ = commit_id = "g1b98e832d"
+__commit_id__ = commit_id = 'g42c3ce079'
