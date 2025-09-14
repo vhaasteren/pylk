@@ -59,54 +59,51 @@ class PlkFittingPanel(QWidget):
         # Create child widgets
         self._create_widgets()
 
+        # Create container for actions and options
+        fitting_container = QWidget()
+        fitting_layout = QVBoxLayout()
+        fitting_layout.addWidget(self._actions_widget)
+        fitting_layout.addWidget(self._options_widget)
+        fitting_container.setLayout(fitting_layout)
+
         # Add tabs
         self._tab_widget.addTab(self._parameter_widget, "Parameters")
-        self._tab_widget.addTab(self._actions_widget, "Fitting")
+        self._tab_widget.addTab(fitting_container, "Fitting")
         self._tab_widget.addTab(self._stats_widget, "Results")
 
         self.setLayout(layout)
 
     def _create_widgets(self) -> None:
         """Create all child widgets."""
+        logger.debug("Creating fitting panel child widgets")
+
         # Parameter selection widget
         self._parameter_widget = PlkFitBoxesWidget()
-        self._parameter_widget.parameterChanged.connect(self.parameterChanged.emit)
-        self._parameter_widget.componentChanged.connect(self.componentChanged.emit)
+        self._parameter_widget.parameterChanged.connect(self._on_parameter_changed)
+        self._parameter_widget.componentChanged.connect(self._on_component_changed)
+        logger.debug("Created parameter selection widget")
 
         # Actions widget
         self._actions_widget = PlkActionsWidget()
-        self._actions_widget.fitRequested.connect(self.fitRequested.emit)
-        self._actions_widget.refitRequested.connect(self.refitRequested.emit)
-        self._actions_widget.revertRequested.connect(self.revertRequested.emit)
-        self._actions_widget.resetRequested.connect(self.resetRequested.emit)
+        self._actions_widget.fitRequested.connect(self._on_fit_requested)
+        self._actions_widget.refitRequested.connect(self._on_refit_requested)
+        self._actions_widget.revertRequested.connect(self._on_revert_requested)
+        self._actions_widget.resetRequested.connect(self._on_reset_requested)
+        logger.debug("Created actions widget")
 
         # Options widget
         self._options_widget = PlkFittingOptionsWidget()
-        self._options_widget.fitterChanged.connect(self.fitterChanged.emit)
-        self._options_widget.subtractMeanChanged.connect(self.subtractMeanChanged.emit)
-        self._options_widget.randomModelsChanged.connect(self.randomModelsChanged.emit)
-        self._options_widget.iterationsChanged.connect(self.iterationsChanged.emit)
-        self._options_widget.logLevelChanged.connect(self.logLevelChanged.emit)
+        self._options_widget.fitterChanged.connect(self._on_fitter_changed)
+        self._options_widget.subtractMeanChanged.connect(self._on_subtract_mean_changed)
+        self._options_widget.randomModelsChanged.connect(self._on_random_models_changed)
+        self._options_widget.iterationsChanged.connect(self._on_iterations_changed)
+        self._options_widget.logLevelChanged.connect(self._on_log_level_changed)
+        logger.debug("Created options widget")
 
         # Stats widget
         self._stats_widget = PlkFitStatsWidget()
-        self._stats_widget.residualModeChanged.connect(self.residualModeChanged.emit)
-
-        # Add options widget to actions tab
-        actions_layout = self._actions_widget.layout()
-        if actions_layout:
-            # Create a container for actions and options
-            from PyQt6.QtWidgets import QVBoxLayout, QWidget
-
-            container = QWidget()
-            container_layout = QVBoxLayout()
-            container_layout.addWidget(self._actions_widget)
-            container_layout.addWidget(self._options_widget)
-            container.setLayout(container_layout)
-
-            # Replace the actions tab content
-            self._tab_widget.removeTab(1)  # Remove the old actions tab
-            self._tab_widget.insertTab(1, container, "Fitting")
+        self._stats_widget.residualModeChanged.connect(self._on_residual_mode_changed)
+        logger.debug("Created stats widget")
 
         logger.debug("Created all fitting panel widgets")
 
@@ -218,3 +215,97 @@ class PlkFittingPanel(QWidget):
         """
         if self._stats_widget:
             self._stats_widget.set_residual_mode(mode)
+
+    def _on_parameter_changed(self, parameter_name: str, is_checked: bool) -> None:
+        """Handle parameter changed signal from parameter widget.
+
+        Args:
+            parameter_name: Name of the parameter that changed
+            is_checked: Whether the parameter is now checked
+        """
+        logger.debug(f"Parameter changed: {parameter_name} = {is_checked}")
+        self.parameterChanged.emit(parameter_name, is_checked)
+
+    def _on_component_changed(self, component_name: str, is_checked: bool) -> None:
+        """Handle component changed signal from parameter widget.
+
+        Args:
+            component_name: Name of the component that changed
+            is_checked: Whether the component is now checked
+        """
+        logger.debug(f"Component changed: {component_name} = {is_checked}")
+        self.componentChanged.emit(component_name, is_checked)
+
+    def _on_fit_requested(self) -> None:
+        """Handle fit requested signal from actions widget."""
+        logger.debug("Fit requested from actions widget")
+        self.fitRequested.emit()
+
+    def _on_refit_requested(self) -> None:
+        """Handle re-fit requested signal from actions widget."""
+        logger.debug("Re-fit requested from actions widget")
+        self.refitRequested.emit()
+
+    def _on_revert_requested(self) -> None:
+        """Handle revert requested signal from actions widget."""
+        logger.debug("Revert requested from actions widget")
+        self.revertRequested.emit()
+
+    def _on_reset_requested(self) -> None:
+        """Handle reset requested signal from actions widget."""
+        logger.debug("Reset requested from actions widget")
+        self.resetRequested.emit()
+
+    def _on_fitter_changed(self, fitter_name: str) -> None:
+        """Handle fitter changed signal from options widget.
+
+        Args:
+            fitter_name: Name of the selected fitter
+        """
+        logger.debug(f"Fitter changed: {fitter_name}")
+        self.fitterChanged.emit(fitter_name)
+
+    def _on_subtract_mean_changed(self, subtract_mean: bool) -> None:
+        """Handle subtract mean changed signal from options widget.
+
+        Args:
+            subtract_mean: Whether to subtract mean
+        """
+        logger.debug(f"Subtract mean changed: {subtract_mean}")
+        self.subtractMeanChanged.emit(subtract_mean)
+
+    def _on_random_models_changed(self, random_models: bool) -> None:
+        """Handle random models changed signal from options widget.
+
+        Args:
+            random_models: Whether to use random models
+        """
+        logger.debug(f"Random models changed: {random_models}")
+        self.randomModelsChanged.emit(random_models)
+
+    def _on_iterations_changed(self, iterations: int) -> None:
+        """Handle iterations changed signal from options widget.
+
+        Args:
+            iterations: Number of iterations
+        """
+        logger.debug(f"Iterations changed: {iterations}")
+        self.iterationsChanged.emit(iterations)
+
+    def _on_log_level_changed(self, log_level: str) -> None:
+        """Handle log level changed signal from options widget.
+
+        Args:
+            log_level: Log level string
+        """
+        logger.debug(f"Log level changed: {log_level}")
+        self.logLevelChanged.emit(log_level)
+
+    def _on_residual_mode_changed(self, mode: str) -> None:
+        """Handle residual mode changed signal from stats widget.
+
+        Args:
+            mode: Residual mode ("pre-fit" or "post-fit")
+        """
+        logger.debug(f"Residual mode changed: {mode}")
+        self.residualModeChanged.emit(mode)

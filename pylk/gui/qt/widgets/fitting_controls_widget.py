@@ -110,6 +110,7 @@ class PlkFittingOptionsWidget(QWidget):
     randomModelsChanged = pyqtSignal(bool)  # random_models
     iterationsChanged = pyqtSignal(int)  # iterations
     logLevelChanged = pyqtSignal(str)  # log_level
+    optionsChanged = pyqtSignal(dict)  # all options changed
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Initialize the fitting options widget.
@@ -233,6 +234,7 @@ class PlkFittingOptionsWidget(QWidget):
         """
         logger.debug(f"Fitter changed to: {fitter_name}")
         self.fitterChanged.emit(fitter_name)
+        self._on_option_changed()
 
     def _on_subtract_mean_changed(self, enabled: bool) -> None:
         """Handle subtract mean checkbox change.
@@ -242,6 +244,7 @@ class PlkFittingOptionsWidget(QWidget):
         """
         logger.debug(f"Subtract mean {'enabled' if enabled else 'disabled'}")
         self.subtractMeanChanged.emit(enabled)
+        self._on_option_changed()
 
     def _on_random_models_changed(self, enabled: bool) -> None:
         """Handle random models checkbox change.
@@ -251,6 +254,7 @@ class PlkFittingOptionsWidget(QWidget):
         """
         logger.debug(f"Random models {'enabled' if enabled else 'disabled'}")
         self.randomModelsChanged.emit(enabled)
+        self._on_option_changed()
 
     def _on_iterations_changed(self, iterations: int) -> None:
         """Handle iterations spinbox change.
@@ -260,6 +264,7 @@ class PlkFittingOptionsWidget(QWidget):
         """
         logger.debug(f"Iterations changed to: {iterations}")
         self.iterationsChanged.emit(iterations)
+        self._on_option_changed()
 
     def _on_log_level_changed(self, log_level: str) -> None:
         """Handle log level combo change.
@@ -269,3 +274,10 @@ class PlkFittingOptionsWidget(QWidget):
         """
         logger.debug(f"Log level changed to: {log_level}")
         self.logLevelChanged.emit(log_level)
+        self._on_option_changed()
+
+    def _on_option_changed(self) -> None:
+        """Handle any option change."""
+        options = self.get_fitting_options()
+        logger.debug(f"Fitting options changed: {options}")
+        self.optionsChanged.emit(options)
