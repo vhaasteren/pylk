@@ -19,6 +19,7 @@ from qtpy.QtWidgets import (
 
 from .controllers.project import ProjectController
 from .core.logging_config import get_logger
+from .gui.qt.widgets.fitting_panel import PlkFittingPanel
 from .gui.qt.widgets.plk_view import PlkView
 from .models.pulsar import PulsarModel
 
@@ -167,12 +168,13 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.left_dock)
 
         # Right dock (future: properties / logs / inspector)
-        self.right_dock = QDockWidget("Inspector", self)
+        self.right_dock = QDockWidget("Fitting", self)
         self.right_dock.setObjectName("RightDock")
         self.right_dock.setAllowedAreas(
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
         )
-        self.right_dock.setWidget(QLabel("Inspector panel placeholder"))
+        self._fitting_panel = PlkFittingPanel()
+        self.right_dock.setWidget(self._fitting_panel)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.right_dock)
 
         # Connect dock visibility changes to menu bar state
@@ -304,6 +306,13 @@ class MainWindow(QMainWindow):
         self._project_controller.projectLoaded.connect(self._on_project_loaded)
         self._project_controller.projectClosed.connect(self._on_project_closed)
 
+        # Connect fitting panel signals
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.fitRequested.connect(self._on_fit_requested)
+            self._fitting_panel.refitRequested.connect(self._on_refit_requested)
+            self._fitting_panel.revertRequested.connect(self._on_revert_requested)
+            self._fitting_panel.resetRequested.connect(self._on_reset_requested)
+
     def _on_project_loaded(self, model: PulsarModel) -> None:
         """Handle project loaded signal."""
         par_name = model.par_path.split("/")[-1] if model.par_path else "Unknown"
@@ -311,9 +320,58 @@ class MainWindow(QMainWindow):
         self._set_status(f"Loaded PAR: {par_name} | TIM: {tim_name}")
         self._show_plotting_view(model)
 
+        # Connect model to fitting panel
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.set_model(model.model)
+            logger.debug("Connected model to fitting panel")
+
     def _on_project_closed(self) -> None:
         """Handle project closed signal."""
         self._show_placeholder_view()
+
+        # Clear fitting panel
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.clear_statistics()
+            logger.debug("Cleared fitting panel statistics")
+
+    def _on_fit_requested(self) -> None:
+        """Handle fit requested signal."""
+        logger.debug("Fit requested - placeholder implementation")
+        self._set_status("Fitting... (placeholder)")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_status("Fitting in progress...", False)
+            # TODO: Implement actual fitting logic
+            self._fitting_panel.update_fit_status("Fit complete (placeholder)", False)
+            self._fitting_panel.set_fit_state(True)
+
+    def _on_refit_requested(self) -> None:
+        """Handle re-fit requested signal."""
+        logger.debug("Re-fit requested - placeholder implementation")
+        self._set_status("Re-fitting... (placeholder)")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_status("Re-fitting in progress...", False)
+            # TODO: Implement actual re-fitting logic
+            self._fitting_panel.update_fit_status("Re-fit complete (placeholder)", False)
+
+    def _on_revert_requested(self) -> None:
+        """Handle revert requested signal."""
+        logger.debug("Revert requested - placeholder implementation")
+        self._set_status("Reverting... (placeholder)")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_status("Reverting...", False)
+            # TODO: Implement actual revert logic
+            self._fitting_panel.update_fit_status("Reverted to pre-fit state", False)
+            self._fitting_panel.set_fit_state(False)
+
+    def _on_reset_requested(self) -> None:
+        """Handle reset requested signal."""
+        logger.debug("Reset requested - placeholder implementation")
+        self._set_status("Resetting... (placeholder)")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_status("Resetting...", False)
+            # TODO: Implement actual reset logic
+            self._fitting_panel.update_fit_status("Reset complete", False)
+            self._fitting_panel.set_fit_state(False)
 
     def _show_plotting_view(self, model: PulsarModel) -> None:
         """Switch to plotting view and connect to model."""
