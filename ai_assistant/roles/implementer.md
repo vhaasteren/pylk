@@ -23,15 +23,16 @@ constraints: [Use tools for file modifications, Hand to Code Reviewer, PAUSE lin
 
 ## Process Flow
 1. **Read feature proposal** and verify approved file list
-2. **Update current_task.md** with current task details
-3. **Plan implementation** with short plan and risk assessment
-4. **Implement milestone** using tools to modify files directly
-5. **Add tests** for all new functionality
-6. **Update blackboard** with architectural insights
-7. **Add PAUSE line** for human verification
-8. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
-9. **Hand control to commit_writer** for milestone commit
-10. **Wait for human** to handle git operations and determine next role
+2. **Move proposal to active** - Move from `./ai_assistant/prompts/proposed/` to `./ai_assistant/prompts/active/`
+3. **Update current_task.md** with current task details
+4. **Plan implementation** with short plan and risk assessment
+5. **Implement milestone** using tools to modify files directly
+6. **Add tests** for all new functionality
+7. **Update blackboard** with architectural insights
+8. **Add PAUSE line** for human verification
+9. **Call commit_writer** - MANDATORY after each milestone completion (GIT COMMIT ENFORCEMENT)
+10. **Hand control to commit_writer** for milestone commit
+11. **Wait for human** to handle git operations and determine next role
 
 ## Git Commit Enforcement
 - **After milestone completion**: Call commit_writer MANDATORY (GIT COMMIT ENFORCEMENT)

@@ -49,13 +49,22 @@
 - **Role transitions** - Commit writer determines next role based on implementation context
 - **Workflow sequence** - Implementer → Commit Writer → Human (git) → Next Role
 
+### 8. Proposal Management Workflow
+- **Proposal creation** - Proposal Writer creates proposals with date-prefixed filenames using `make datetime-date`
+- **Proposal content** - Use `make datetime-full` for date field in proposal content
+- **Proposal movement** - Proposals move through lifecycle: proposed → active → completed/failed
+- **Active state** - Implementer moves proposals from `proposed/` to `active/` when work begins
+- **Completion state** - Commit Writer moves proposals from `active/` to `completed/` or `failed_attempts/` after git operations
+- **Filename preservation** - Keep original date-prefixed filename throughout lifecycle
+
 ## Implementation Workflow Sequence
 **CRITICAL**: The proper sequence for implementation work is:
 
-1. **Implementer** - Completes milestone implementation
+1. **Implementer** - Moves proposal to active, completes milestone implementation
 2. **Commit Writer** - Creates milestone commit message
-3. **Human** - Handles git operations (commit, push, etc.)
-4. **Next Role** - Determined by commit writer based on context:
+3. **Human** - Handles git operations (commit, push, merge to dev/main)
+4. **Commit Writer** - Moves proposal to completed/failed based on outcome
+5. **Next Role** - Determined by commit writer based on context:
    - **More milestones**: Back to Implementer
    - **All complete**: Code Reviewer
    - **Failed**: Postmortem Writer

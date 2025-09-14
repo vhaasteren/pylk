@@ -24,8 +24,9 @@ constraints: [Git access required, Hand to human for git operations, Conventiona
 3. **Write conventional commit message** following project standard
 4. **Include testing notes** when relevant
 5. **Update blackboard** with commit patterns
-6. **Determine next role** based on implementation context
-7. **Hand control appropriately** - to human for git operations, or to next role if continuing
+6. **Move proposal to completion** - After git commit and merge to dev/main, move active proposal to `./ai_assistant/prompts/completed/` or `./ai_assistant/prompts/failed_attempts/`
+7. **Determine next role** based on implementation context
+8. **Hand control appropriately** - to human for git operations, or to next role if continuing
 
 ## Flexible Role Transitions
 **CRITICAL**: Commit Writer must determine the appropriate next role based on context:
@@ -46,6 +47,31 @@ constraints: [Git access required, Hand to human for git operations, Conventiona
 - **Check feature proposal** for milestone status
 - **Check implementation status** for completion state
 - **Recommend appropriate next role** based on context
+
+## Proposal Movement Workflow
+**CRITICAL**: The Commit Writer is responsible for moving proposals through the workflow lifecycle.
+
+### Proposal Lifecycle States
+1. **Proposed** - Initial state in `./ai_assistant/prompts/proposed/`
+2. **Active** - Moved by Implementer to `./ai_assistant/prompts/active/` when work begins
+3. **Completed** - Moved by Commit Writer to `./ai_assistant/prompts/completed/` after successful merge
+4. **Failed** - Moved by Commit Writer to `./ai_assistant/prompts/failed_attempts/` after failed attempt
+
+### Proposal Movement Rules
+- **Only move proposals that were just completed** - Don't move old proposals
+- **Move only the specific proposal** that was just worked on (there may be multiple active proposals)
+- **Determine destination** based on implementation outcome:
+  - **Successful merge to dev/main** → `./ai_assistant/prompts/completed/`
+  - **Failed implementation** → `./ai_assistant/prompts/failed_attempts/`
+- **Preserve filename** - Keep the original date-prefixed filename
+
+### Proposal Movement Process
+1. **Identify the active proposal** that was just completed
+2. **Check git status** - Was the merge successful?
+3. **Move to appropriate directory**:
+   - Success: `mv ./ai_assistant/prompts/active/<proposal-file> ./ai_assistant/prompts/completed/`
+   - Failure: `mv ./ai_assistant/prompts/active/<proposal-file> ./ai_assistant/prompts/failed_attempts/`
+4. **Update proposal status** in the file if needed
 
 ## Milestone Commit Procedures
 **CRITICAL**: Milestone commits have special requirements for git commit enforcement workflow.
