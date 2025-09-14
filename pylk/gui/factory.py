@@ -11,13 +11,17 @@ class GuiFactory:
     """Factory for creating GUI components."""
 
     @staticmethod
-    def create_main_window(testpulsar: bool = False) -> Any:
+    def create_main_window(
+        testpulsar: bool = False, parfile: str | None = None, timfile: str | None = None
+    ) -> Any:
         """Create a main window using the Qt framework.
 
         Args:
             testpulsar: Whether to load a mock pulsar for testing
+            parfile: PAR file to load on startup (optional)
+            timfile: TIM file to load on startup (optional)
 
         Returns:
             Qt main window instance
         """
-        return QtMainWindow(testpulsar=testpulsar)
+        return QtMainWindow(testpulsar=testpulsar, parfile=parfile, timfile=timfile)

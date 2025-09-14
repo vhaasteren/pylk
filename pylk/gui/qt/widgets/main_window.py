@@ -35,7 +35,9 @@ logger = logging.getLogger(__name__)
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, testpulsar: bool = False) -> None:
+    def __init__(
+        self, testpulsar: bool = False, parfile: str | None = None, timfile: str | None = None
+    ) -> None:
         super().__init__()
         self.setWindowTitle("Pylk")
         self._par_path: str | None = None
@@ -52,8 +54,16 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._restore_geometry()
 
-        # Load mock project if testpulsar flag is set
-        if self._testpulsar:
+        # Load files on startup if provided (after UI is initialized)
+        if parfile and timfile:
+            self._load_files_on_startup(parfile, timfile)
+        elif parfile or timfile:
+            # Error: both files required
+            QMessageBox.critical(
+                self, "File Loading Error", "Both PAR and TIM files must be provided"
+            )
+        elif self._testpulsar:
+            # Load mock project if testpulsar flag is set and no files provided
             self._load_mock_project()
 
     # ---------- UI setup ----------
@@ -399,6 +409,23 @@ class MainWindow(QMainWindow):
         except Exception as e:
             self._set_status(f"Error loading mock project: {e}")
             QMessageBox.critical(self, "Mock Project Error", f"Failed to load mock project:\n{e}")
+
+    def _load_files_on_startup(self, parfile: str, timfile: str) -> None:
+        """Load PAR and TIM files on startup."""
+        try:
+            self._set_status(f"Loading files: {parfile}, {timfile}")
+            self._par_path = parfile
+            self._tim_path = timfile
+            self._testpulsar = False  # Override testpulsar when loading real files
+            self._project_controller.open_project(parfile, timfile)
+            self._set_status(f"Files loaded successfully: {parfile}, {timfile}")
+        except Exception as e:
+            self._set_status(f"Error loading files: {e}")
+            QMessageBox.critical(
+                self,
+                "File Loading Error",
+                f"Failed to load files:\nPAR: {parfile}\nTIM: {timfile}\n\nError: {e}",
+            )
 
     def _on_prefs(self) -> None:
         QMessageBox.information(

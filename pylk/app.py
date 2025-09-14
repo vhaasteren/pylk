@@ -11,6 +11,7 @@ from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
+from . import __version__
 from .core.logging_config import configure_logging
 from .core.user_interaction import handle_x11_fix_interaction
 from .core.x11_detection import check_x11_forwarding, diagnose_x11_issues
@@ -95,13 +96,61 @@ def _ensure_gui_environment() -> bool:
     return True
 
 
+def _validate_file_arguments(args: argparse.Namespace) -> tuple[str | None, str | None, int]:
+    """Validate and resolve file arguments with precedence rules.
+
+    Args:
+        args: Parsed command line arguments
+
+    Returns:
+        Tuple of (parfile, timfile) paths and exit code, or (None, None, 0) if no files specified
+
+    Raises:
+        SystemExit: If validation fails
+    """
+    # Check for positional arguments first (highest precedence)
+    if args.parfile and args.timfile:
+        # Both positional arguments provided
+        if not os.path.exists(args.parfile):
+            print(f"Error: PAR file not found: {args.parfile}")
+            return None, None, 1
+        if not os.path.exists(args.timfile):
+            print(f"Error: TIM file not found: {args.timfile}")
+            return None, None, 1
+        return args.parfile, args.timfile, 0
+
+    elif args.parfile or args.timfile:
+        # Only one positional argument provided
+        print("Error: Both PAR and TIM files must be provided as positional arguments")
+        return None, None, 1
+
+    # Check for keyword arguments (lower precedence)
+    if args.parfile_kw and args.timfile_kw:
+        # Both keyword arguments provided
+        if not os.path.exists(args.parfile_kw):
+            print(f"Error: PAR file not found: {args.parfile_kw}")
+            return None, None, 1
+        if not os.path.exists(args.timfile_kw):
+            print(f"Error: TIM file not found: {args.timfile_kw}")
+            return None, None, 1
+        return args.parfile_kw, args.timfile_kw, 0
+
+    elif args.parfile_kw or args.timfile_kw:
+        # Only one keyword argument provided
+        print("Error: Both --parfile and --timfile must be provided")
+        return None, None, 1
+
+    # No file arguments provided
+    return None, None, 0
+
+
 def _parse_arguments(argv: list[str]) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="Pylk - PINT GUI")
     parser.add_argument(
         "--version",
         action="version",
-        version="Pylk 0.1.0",  # This should be imported from __version__
+        version=f"Pylk {__version__}",
     )
     parser.add_argument(
         "--testpulsar",
@@ -113,12 +162,45 @@ def _parse_arguments(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Enable debug logging (default: False)",
     )
+
+    # File loading arguments - positional (optional)
+    parser.add_argument(
+        "parfile",
+        nargs="?",
+        help="PAR file to load (positional argument)",
+    )
+    parser.add_argument(
+        "timfile",
+        nargs="?",
+        help="TIM file to load (positional argument)",
+    )
+
+    # File loading arguments - keyword (optional)
+    parser.add_argument(
+        "--parfile",
+        dest="parfile_kw",
+        help="PAR file to load (keyword argument)",
+    )
+    parser.add_argument(
+        "--timfile",
+        dest="timfile_kw",
+        help="TIM file to load (keyword argument)",
+    )
+
     return parser.parse_args(argv[1:])  # Skip script name
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv if argv is None else argv
     args = _parse_arguments(argv)
+
+    # Validate file arguments and get resolved paths
+    parfile, timfile, exit_code = _validate_file_arguments(args)
+    if exit_code != 0:
+        return exit_code
+
+    # Determine if we should load test pulsar (only if no files specified)
+    testpulsar = args.testpulsar and parfile is None and timfile is None
 
     # Configure logging first
     configure_logging(debug=args.debug)
@@ -139,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Create main window using factory
     try:
-        win = GuiFactory.create_main_window(testpulsar=args.testpulsar)
+        win = GuiFactory.create_main_window(testpulsar=testpulsar, parfile=parfile, timfile=timfile)
         win.show()
         return app.exec()
     except (ValueError, NotImplementedError) as e:
