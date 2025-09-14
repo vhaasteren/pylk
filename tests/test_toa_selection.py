@@ -100,7 +100,7 @@ class TestPlkViewInteraction:
         assert hasattr(view, "_is_dragging")
 
         # Check that focus policy is set
-        from qtpy.QtCore import Qt
+        from PyQt6.QtCore import Qt
 
         assert view.focusPolicy() == Qt.FocusPolicy.StrongFocus
 

@@ -4,7 +4,7 @@
 from unittest.mock import Mock
 
 import pytest
-from qtpy.QtGui import QKeySequence
+from PyQt6.QtGui import QKeySequence
 
 from pylk.gui.qt.widgets.main_window import MainWindow
 

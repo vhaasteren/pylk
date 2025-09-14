@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from qtpy.QtCore import QByteArray, QEvent, QSettings, Qt
-from qtpy.QtGui import QAction, QKeySequence
-from qtpy.QtWidgets import (
+from PyQt6.QtCore import QByteArray, QEvent, QSettings, Qt
+from PyQt6.QtGui import QAction, QKeySequence
+from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
