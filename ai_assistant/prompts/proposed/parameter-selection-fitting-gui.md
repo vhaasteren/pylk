@@ -580,4 +580,18 @@ has_value = model[param].quantity is not None
 
 ---
 
+## Amendment: Layout Redesign
+
+**IMPORTANT**: After initial implementation, a layout amendment was created to address critical UI/UX issues. See `parameter-selection-fitting-gui-layout-amendment.md` for details on the redesigned layout that:
+
+- Places parameter panel on the left side (not overlapping matplotlib)
+- Creates horizontal fitting options bar above the canvas
+- Positions results panel below the canvas
+- Moves log level dropdown to status bar
+- Eliminates tabbed interface in favor of integrated panels
+
+The amendment adds **Milestone 5: Layout Redesign and Integration** to address these layout improvements.
+
+---
+
 **Note**: This proposal focuses exclusively on GUI implementation. Actual fitting logic, PINT integration, and real statistics calculation will be implemented in future features. The current goal is to create a solid, testable foundation for the fitting workflow that matches the functionality of the pintk reference implementation.

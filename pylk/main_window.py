@@ -17,7 +17,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from .controllers.project import ProjectController
+from .core.controllers.project import ProjectController
 from .core.logging_config import get_logger
 from .gui.qt.widgets.fitting_panel import PlkFittingPanel
 from .gui.qt.widgets.plk_view import PlkView
@@ -306,6 +306,14 @@ class MainWindow(QMainWindow):
         self._project_controller.projectLoaded.connect(self._on_project_loaded)
         self._project_controller.projectClosed.connect(self._on_project_closed)
 
+        # Connect fitting operation signals
+        self._project_controller.fitStarted.connect(self._on_fit_started)
+        self._project_controller.fitCompleted.connect(self._on_fit_completed)
+        self._project_controller.fitFailed.connect(self._on_fit_failed)
+        self._project_controller.fitProgress.connect(self._on_fit_progress)
+        self._project_controller.parametersChanged.connect(self._on_parameters_changed)
+        self._project_controller.statisticsUpdated.connect(self._on_statistics_updated)
+
         # Connect fitting panel signals
         if hasattr(self, "_fitting_panel"):
             self._fitting_panel.fitRequested.connect(self._on_fit_requested)
@@ -336,42 +344,103 @@ class MainWindow(QMainWindow):
 
     def _on_fit_requested(self) -> None:
         """Handle fit requested signal."""
-        logger.debug("Fit requested - placeholder implementation")
-        self._set_status("Fitting... (placeholder)")
+        logger.debug("Fit requested")
+        if not self._project_controller.is_active():
+            self._set_status("No active project to fit")
+            return
+
+        # Get selected parameters and fitting options from fitting panel
         if hasattr(self, "_fitting_panel"):
-            self._fitting_panel.update_fit_status("Fitting in progress...", False)
-            # TODO: Implement actual fitting logic
-            self._fitting_panel.update_fit_status("Fit complete (placeholder)", False)
-            self._fitting_panel.set_fit_state(True)
+            selected_params = self._fitting_panel.get_selected_parameters()
+            fitting_options = self._fitting_panel.get_fitting_options()
+
+            logger.debug(f"Fitting parameters: {selected_params}")
+            logger.debug(f"Fitting options: {fitting_options}")
+
+            # Perform fit through project controller
+            self._project_controller.perform_fit(selected_params, fitting_options)
 
     def _on_refit_requested(self) -> None:
         """Handle re-fit requested signal."""
-        logger.debug("Re-fit requested - placeholder implementation")
-        self._set_status("Re-fitting... (placeholder)")
-        if hasattr(self, "_fitting_panel"):
-            self._fitting_panel.update_fit_status("Re-fitting in progress...", False)
-            # TODO: Implement actual re-fitting logic
-            self._fitting_panel.update_fit_status("Re-fit complete (placeholder)", False)
+        logger.debug("Re-fit requested")
+        if not self._project_controller.is_active():
+            self._set_status("No active project to re-fit")
+            return
+
+        # Perform re-fit through project controller
+        self._project_controller.perform_refit()
 
     def _on_revert_requested(self) -> None:
         """Handle revert requested signal."""
-        logger.debug("Revert requested - placeholder implementation")
-        self._set_status("Reverting... (placeholder)")
-        if hasattr(self, "_fitting_panel"):
-            self._fitting_panel.update_fit_status("Reverting...", False)
-            # TODO: Implement actual revert logic
-            self._fitting_panel.update_fit_status("Reverted to pre-fit state", False)
-            self._fitting_panel.set_fit_state(False)
+        logger.debug("Revert requested")
+        if not self._project_controller.is_active():
+            self._set_status("No active project to revert")
+            return
+
+        # Perform revert through project controller
+        self._project_controller.revert_fit()
 
     def _on_reset_requested(self) -> None:
         """Handle reset requested signal."""
-        logger.debug("Reset requested - placeholder implementation")
-        self._set_status("Resetting... (placeholder)")
+        logger.debug("Reset requested")
+        if not self._project_controller.is_active():
+            self._set_status("No active project to reset")
+            return
+
+        # Perform reset through project controller
+        self._project_controller.reset_fit()
+
+    def _on_fit_started(self) -> None:
+        """Handle fit started signal."""
+        logger.debug("Fit started")
+        self._set_status("Fitting in progress...")
         if hasattr(self, "_fitting_panel"):
-            self._fitting_panel.update_fit_status("Resetting...", False)
-            # TODO: Implement actual reset logic
-            self._fitting_panel.update_fit_status("Reset complete", False)
-            self._fitting_panel.set_fit_state(False)
+            self._fitting_panel.set_fitting_in_progress(True)
+            self._fitting_panel.update_fit_status("Fitting in progress...", False)
+
+    def _on_fit_completed(self, results: dict[str, Any]) -> None:
+        """Handle fit completed signal."""
+        logger.debug(f"Fit completed: {results}")
+        self._set_status("Fit completed successfully")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.set_fitting_in_progress(False)
+            self._fitting_panel.set_fit_state(True)
+            self._fitting_panel.update_fit_status("Fit completed successfully", False)
+
+            # Update statistics if provided
+            if "statistics" in results:
+                self._fitting_panel.update_fit_statistics(results["statistics"])
+
+            # Update parameter changes if provided
+            if "parameters" in results:
+                self._fitting_panel.update_parameter_changes(results["parameters"])
+
+    def _on_fit_failed(self, error_message: str) -> None:
+        """Handle fit failed signal."""
+        logger.error(f"Fit failed: {error_message}")
+        self._set_status(f"Fit failed: {error_message}")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.set_fitting_in_progress(False)
+            self._fitting_panel.update_fit_status(f"Fit failed: {error_message}", True)
+
+    def _on_fit_progress(self, progress_message: str) -> None:
+        """Handle fit progress signal."""
+        logger.debug(f"Fit progress: {progress_message}")
+        self._set_status(progress_message)
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_status(progress_message, False)
+
+    def _on_parameters_changed(self, parameter_changes: dict[str, Any]) -> None:
+        """Handle parameters changed signal."""
+        logger.debug(f"Parameters changed: {parameter_changes}")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_parameter_changes(parameter_changes)
+
+    def _on_statistics_updated(self, statistics: dict[str, Any]) -> None:
+        """Handle statistics updated signal."""
+        logger.debug(f"Statistics updated: {statistics}")
+        if hasattr(self, "_fitting_panel"):
+            self._fitting_panel.update_fit_statistics(statistics)
 
     def _show_plotting_view(self, model: PulsarModel) -> None:
         """Switch to plotting view and connect to model."""

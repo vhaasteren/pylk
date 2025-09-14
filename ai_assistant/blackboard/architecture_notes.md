@@ -31,6 +31,16 @@
 - **Architectural Insight**: Tabbed interface organizes fitting workflow, right dock integration provides seamless user experience
 - **Status**: ✅ Milestone 3 completed - Fit Statistics Display and Integration implemented
 
+## Signal Integration and Testing (2025-01-27)
+
+**Issue Resolved**: ✅ Implemented comprehensive signal integration and testing for fitting workflow
+- **Root Cause**: Missing signal connections between widgets and project controller for fitting operations
+- **Solution**: Added fitting operation signals to ProjectController, comprehensive signal handlers in MainWindow, and extensive integration tests
+- **Impact**: Complete signal architecture for fitting workflow, comprehensive testing coverage, debug logging throughout
+- **Files Modified**: pylk/core/controllers/project.py, pylk/main_window.py, pylk/gui/qt/widgets/fitting_panel.py, pylk/gui/qt/widgets/fitting_controls_widget.py, tests/test_fitting_integration.py
+- **Architectural Insight**: Signal-based architecture enables loose coupling between GUI and business logic, comprehensive testing ensures reliability
+- **Status**: ✅ Milestone 4 completed - Signal Integration and Testing implemented
+
 ## GUI Framework Simplification (2025-01-27)
 
 **Issue Resolved**: ✅ Removed --gui command-line option complexity
