@@ -324,6 +324,26 @@ class MockPulsar(BasePulsar):
         """Direct access to mock Residuals object"""
         return self._mock_residuals
 
+    @model.setter
+    def model(self, value: MockTimingModel) -> None:
+        """Set mock TimingModel object"""
+        self._mock_model = value
+
+    @toas.setter
+    def toas(self, value: MockTOAs) -> None:
+        """Set mock TOAs object"""
+        self._mock_toas = value
+
+    @fitter.setter
+    def fitter(self, value: MockFitter) -> None:
+        """Set mock Fitter object"""
+        self._mock_fitter = value
+
+    @residuals.setter
+    def residuals(self, value: MockResiduals) -> None:
+        """Set mock Residuals object"""
+        self._mock_residuals = value
+
     def _generate_mock_objects(self) -> None:
         """Generate mock objects that mimic PINT interface"""
         self._mock_model = MockTimingModel(complexity=self.complexity)
