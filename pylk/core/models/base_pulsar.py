@@ -233,14 +233,11 @@ class BasePulsar(ABC):
             data["err"] = errors  # Keep as Quantity with units
             data["n"] = len(mjds)
 
-        # Get residuals data - convert to microseconds for consistency
+        # Get residuals data - backends should provide consistent units
         if hasattr(resids, "time_resids"):
             res_values = resids.time_resids
-            # Convert to microseconds for consistent units with errors
-            if hasattr(res_values, "to"):
-                data["res"] = res_values.to("us")  # Convert to microseconds
-            else:
-                data["res"] = res_values  # Keep as-is if no conversion method
+            # Backends should provide consistent units - no conversion here
+            data["res"] = res_values
 
         # Statistical measures
         if hasattr(resids, "chi2"):
@@ -250,19 +247,18 @@ class BasePulsar(ABC):
         if hasattr(resids, "dof"):
             data["dof"] = resids.dof
 
-        # Calculate RMS in microseconds - handle units properly
+        # Calculate RMS in microseconds - backends should provide consistent units
         if "res" in data:
             import numpy as np
 
             res_quantity = data["res"]
 
-            # Convert to microseconds for RMS calculation
-            if hasattr(res_quantity, "to"):
-                # Astropy Quantity - convert to microseconds
-                res_us = res_quantity.to("us")
-                data["rms_us"] = float(np.sqrt(np.mean(res_us.value**2)))
+            # Backends should provide residuals in microseconds
+            if hasattr(res_quantity, "value"):
+                # Astropy Quantity - extract value for calculation
+                data["rms_us"] = float(np.sqrt(np.mean(res_quantity.value**2)))
             else:
-                # Plain array (MockPulsar) - assume already in microseconds
+                # Plain array - use directly
                 data["rms_us"] = float(np.sqrt(np.mean(res_quantity**2)))
         else:
             data["rms_us"] = 0.0

@@ -74,10 +74,6 @@ class MockTimingModel:
         """Get all parameter names"""
         return list(self._params.keys())
 
-    @property
-    def fittable_params(self) -> List[str]:
-        """Get fittable parameters (same as free_params for MockPulsar)"""
-        return self._free_params
 
     @property
     def components(self) -> Dict[str, Any]:
@@ -196,46 +192,40 @@ class MockTOAs:
         """Get number of TOAs (for len() calls)"""
         return self.n_toas
 
-    @classmethod
-    def from_filtered_data(
-        cls, mjds: np.ndarray, errors: np.ndarray, complexity: str
-    ) -> "MockTOAs":
-        """Create MockTOAs from filtered data (for TOA deletion)"""
-        instance = cls.__new__(cls)
-        instance.n_toas = len(mjds)
-        instance.complexity = complexity
-
-        # Set the filtered data directly with proper units
-        instance._mjds = mjds * u.d
-        instance._errors = errors * u.us
-
-        # Generate other data based on complexity
-        if complexity == "simple":
-            instance._freqs = np.full(instance.n_toas, 1400.0) * u.MHz
-        elif complexity == "medium":
-            instance._freqs = np.random.uniform(400, 2000, instance.n_toas) * u.MHz
-        else:  # complex
-            instance._freqs = np.random.uniform(300, 3000, instance.n_toas) * u.MHz
-
-        # Generate observatory codes
-        observatories = ["@", "GBT", "AO", "VLA"]
-        instance._obs = np.random.choice(observatories, instance.n_toas)
-
-        # Create table-like structure
-        instance.table = {
-            "index": np.arange(instance.n_toas),
-            "mjd": instance._mjds,
-            "freq": instance._freqs,
-            "error": instance._errors,
-            "obs": instance._obs,
-        }
-
-        # Ephemeris info
-        instance.ephem = "DE421"
-        instance.planets = True
-        instance.clock_corr_info = {"bipm_version": "BIPM2017"}
-
-        return instance
+    def filter_toas(self, mask: np.ndarray) -> "MockTOAs":
+        """Create new MockTOAs with filtered data (for TOA deletion)"""
+        if not isinstance(mask, np.ndarray):
+            raise TypeError(f"Mask must be numpy array, got {type(mask)}")
+        
+        if len(mask) != self.n_toas:
+            raise ValueError(f"Mask length {len(mask)} does not match TOAs length {self.n_toas}")
+        
+        if not np.any(mask):
+            raise ValueError("Cannot create MockTOAs with no TOAs - mask is all False")
+        
+        try:
+            # Create new instance with filtered data
+            filtered_toas = MockTOAs(n_toas=np.sum(mask), complexity=self.complexity)
+            
+            # Copy filtered data
+            filtered_toas._mjds = self._mjds[mask]
+            filtered_toas._errors = self._errors[mask]
+            filtered_toas._freqs = self._freqs[mask]
+            filtered_toas._obs = self._obs[mask]
+            
+            # Update table
+            filtered_toas.table = {
+                "index": np.arange(filtered_toas.n_toas),
+                "mjd": filtered_toas._mjds,
+                "freq": filtered_toas._freqs,
+                "error": filtered_toas._errors,
+                "obs": filtered_toas._obs,
+            }
+            
+            return filtered_toas
+            
+        except Exception as e:
+            raise RuntimeError(f"Failed to filter MockTOAs: {e}") from e
 
     @property
     def observatories(self) -> set:
@@ -321,12 +311,15 @@ class MockResiduals:
         self.reduced_chi2 = self.chi2 / self.dof if self.dof > 0 else 0.0
 
     def set_residuals(self, residuals_values: np.ndarray) -> None:
-        """Set residuals with proper units handling (internal method)"""
-        # Ensure residuals are in microseconds with proper units
+        """Set residuals (internal method) - assumes values are already in correct units"""
+        # Only accept values that are already in the correct format
+        # This method should not create units - that's done during data generation
         if isinstance(residuals_values, u.Quantity):
-            self.time_resids = residuals_values.to(u.us)
+            # If it's already a Quantity, use it directly
+            self.time_resids = residuals_values
         else:
-            # Assume values are in microseconds if no units provided
+            # If it's a plain array, assume it's already in microseconds
+            # This is a fallback for internal use only
             self.time_resids = residuals_values * u.us
 
         # Update phase residuals if model has F0
@@ -395,8 +388,10 @@ class MockPulsar(BasePulsar):
 
     @toas.setter
     def toas(self, value: MockTOAs) -> None:
-        """Set mock TOAs object"""
+        """Set mock TOAs object and update residuals to match"""
         self._mock_toas = value
+        # Update residuals to match the new TOAs
+        self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
 
     @fitter.setter
     def fitter(self, value: MockFitter) -> None:

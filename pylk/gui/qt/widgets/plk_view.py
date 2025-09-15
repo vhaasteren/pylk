@@ -6,6 +6,7 @@ import os
 import tempfile
 from typing import Any
 
+import astropy.units as u
 import numpy as np
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -183,23 +184,20 @@ class PlkView(QWidget):
             res_data = self._model.residuals.time_resids
             err_data = self._model.toas.get_errors()
 
-            # Convert to plain arrays with proper units handling
-            # Extract MJDs (always in days)
-            mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+            # Units should be propagated - no manual conversion
+            mjd = mjd_data
+            res_us = res_data
+            err_us = err_data
 
-            # Convert residuals to microseconds BEFORE extracting value
-            if hasattr(res_data, "to"):
-                res_us = res_data.to("us").value  # Convert to microseconds then extract
+            # Calculate RMS - handle units properly
+            if hasattr(res_us, 'unit'):
+                # Extract values for RMS calculation
+                res_values = res_us.value
+                rms_us = float(np.sqrt(np.mean(res_values**2)))
             else:
-                res_us = res_data.value if hasattr(res_data, "value") else res_data
-
-            # Convert errors to microseconds BEFORE extracting value
-            if hasattr(err_data, "to"):
-                err_us = err_data.to("us").value  # Convert to microseconds then extract
-            else:
-                err_us = err_data.value if hasattr(err_data, "value") else err_data
-
-            rms_us = float(np.sqrt(np.mean(res_us**2)))
+                # Plain array - use directly
+                rms_us = float(np.sqrt(np.mean(res_us**2)))
+            
             n = len(mjd)
 
             logger.debug(
@@ -289,10 +287,24 @@ class PlkView(QWidget):
             # Clear previous plot
             self._ax.clear()
 
-            # Convert to plain arrays for plotting (extract values from Quantity objects)
-            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
-            res_vals = res.value if hasattr(res, "value") else res
-            err_vals = err.value if hasattr(err, "value") else err
+            # Handle units for plotting - convert only when needed for display
+            # MJDs should be in days, residuals and errors should be in microseconds
+            if hasattr(mjd, "to"):
+                mjd_vals = mjd.to(u.d).value
+            else:
+                mjd_vals = mjd
+                
+            if hasattr(res, "to"):
+                # Convert residuals to microseconds for display
+                res_vals = res.to(u.us).value
+            else:
+                res_vals = res
+                
+            if hasattr(err, "to"):
+                # Convert errors to microseconds for display
+                err_vals = err.to(u.us).value
+            else:
+                err_vals = err
 
             # Plot with error bars using consistent colors
             self._ax.errorbar(
@@ -492,7 +504,42 @@ class PlkView(QWidget):
                     y_min, y_max = min(self._drag_start[1], event.ydata), max(
                         self._drag_start[1], event.ydata
                     )
-                    self._model.select_area(x_min, x_max, y_min, y_max)
+                    
+                    # Convert coordinates to match backend units
+                    import astropy.units as u
+                    
+                    # Get backend data to check units
+                    mjd_data = self._model.toas.get_mjds()
+                    res_data = self._model.residuals.time_resids
+                    
+                    # Convert coordinates to match backend units
+                    if hasattr(mjd_data, "unit"):
+                        # Backend has units - convert plot coordinates to match
+                        x_min_conv = x_min * u.d if mjd_data.unit == u.d else x_min
+                        x_max_conv = x_max * u.d if mjd_data.unit == u.d else x_max
+                    else:
+                        x_min_conv = x_min
+                        x_max_conv = x_max
+                        
+                    if hasattr(res_data, "unit"):
+                        # Backend has units - convert plot coordinates to match
+                        if res_data.unit == u.us:
+                            # Backend uses microseconds - plot coordinates are already in microseconds
+                            y_min_conv = y_min * u.us
+                            y_max_conv = y_max * u.us
+                        elif res_data.unit == u.s:
+                            # Backend uses seconds - convert plot coordinates from microseconds to seconds
+                            y_min_conv = (y_min * u.us).to(u.s)
+                            y_max_conv = (y_max * u.us).to(u.s)
+                        else:
+                            # Other units - use as-is
+                            y_min_conv = y_min
+                            y_max_conv = y_max
+                    else:
+                        y_min_conv = y_min
+                        y_max_conv = y_max
+                    
+                    self._model.select_area(x_min_conv, x_max_conv, y_min_conv, y_max_conv)
                     self._clear_selection_rectangle()
                 else:
                     # Treat as single point selection
@@ -523,6 +570,10 @@ class PlkView(QWidget):
         if event.inaxes != self._ax:
             return
 
+        # Only process motion if we have valid data
+        if event.xdata is None or event.ydata is None:
+            return
+
         if self._drag_start and event.button == 1:
             # Only start dragging if we've moved a minimum distance
             drag_distance = (
@@ -535,6 +586,11 @@ class PlkView(QWidget):
                 self._draw_selection_rectangle(
                     self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
                 )
+        elif self._is_dragging and event.button == 1:
+            # Continue dragging if already dragging
+            self._draw_selection_rectangle(
+                self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
+            )
 
     def _on_key_press(self, event) -> None:
         """Handle matplotlib keyboard events - delegate to Qt handler."""
@@ -678,7 +734,7 @@ Mouse Controls:
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
             # Only redraw, don't trigger full plot update
-            self._canvas.draw_idle()
+            self._canvas.draw()
 
     def _zoom_out(self) -> None:
         """Zoom out on the plot."""
@@ -697,7 +753,7 @@ Mouse Controls:
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
             # Only redraw, don't trigger full plot update
-            self._canvas.draw_idle()
+            self._canvas.draw()
 
     def _reset_zoom(self) -> None:
         """Reset zoom to show all data."""
@@ -784,21 +840,9 @@ Mouse Controls:
                         f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                     )
                 else:
-                    # Fallback to model data - handle both PINT and Mock backends
-                    mjd_data = self._model.toas.get_mjds()
-                    res_data = self._model.residuals.time_resids
-
-                    mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-
-                    # Convert residuals to microseconds BEFORE extracting value
-                    if hasattr(res_data, "to"):
-                        res_us = res_data.to("us").value  # Convert to microseconds then extract
-                    else:
-                        res_us = res_data.value if hasattr(res_data, "value") else res_data
-
-                    logger.debug(
-                        f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
-                    )
+                    # No data available
+                    logger.debug("_coord_to_point - no residuals data available")
+                    return None
 
             # Validate data lengths match
             if len(mjd) != len(res_us):
@@ -811,9 +855,10 @@ Mouse Controls:
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
 
-            # Calculate normalized distance - ensure all values are plain arrays
-            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
-            res_vals = res_us.value if hasattr(res_us, "value") else res_us
+            # Calculate normalized distance - units should already be converted for plotting
+            # Data should already be in the correct units from the plotting function
+            mjd_vals = mjd
+            res_vals = res_us
 
             dist = ((mjd_vals - x) / (xlim[1] - xlim[0])) ** 2 + (
                 (res_vals - y) / (ylim[1] - ylim[0])
@@ -853,8 +898,8 @@ Mouse Controls:
                 linestyle="--",
             )
         )
-        # Use draw_idle() to prevent issues when mouse leaves canvas
-        self._canvas.draw_idle()
+        # Use draw() to ensure proper rendering
+        self._canvas.draw()
 
     def _clear_selection_rectangle(self) -> None:
         """Remove selection rectangle."""
@@ -865,8 +910,8 @@ Mouse Controls:
                 # If removal fails, just clear the reference
                 pass
             self._drag_rectangle = None
-            # Use draw_idle() to prevent issues when mouse leaves canvas
-            self._canvas.draw_idle()
+            # Use draw() to ensure proper rendering
+            self._canvas.draw()
 
     def _update_plot_with_selection(self, selected_mask: np.ndarray, residuals: dict) -> None:
         """Update the plot to show selected/unselected TOAs with different colors."""

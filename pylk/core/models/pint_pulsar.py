@@ -94,7 +94,6 @@ class PintPulsar(BasePulsar):
         else:
             # Create residuals without fitter if needed
             from pint.residuals import Residuals
-
             return Residuals(self._toas, self._model)
 
     @residuals.setter

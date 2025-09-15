@@ -287,8 +287,8 @@ class PulsarModel(QObject):
             errors = self._pulsar.toas.get_errors()
 
             # Handle both plain arrays and astropy quantities
-            mjd_str = str(mjds.value if hasattr(mjds, "value") else mjds)
-            err_str = str(errors.value if hasattr(errors, "value") else errors)
+            mjd_str = str(mjds)
+            err_str = str(errors)
             combined = mjd_str + err_str
             return hashlib.md5(combined.encode()).hexdigest()[:8]
         except Exception:
@@ -301,7 +301,7 @@ class PulsarModel(QObject):
 
         try:
             residuals = self._pulsar.residuals.time_resids
-            res_str = str(residuals.value if hasattr(residuals, "value") else residuals)
+            res_str = str(residuals)
             return hashlib.md5(res_str.encode()).hexdigest()[:8]
         except Exception:
             return ""
@@ -375,15 +375,13 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
-        # Get current plot data - all should be Astropy quantities
+        # Get current plot data - backends should provide consistent units
         mjd_data = self._pulsar.toas.get_mjds()
         res_data = self._pulsar.residuals.time_resids
 
-        mjd = mjd_data.value  # MJDs in days
-        res_us = res_data.to("us").value  # Residuals in microseconds (standard plotting unit)
-
-        # Find TOAs within the area
-        in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)
+        # Input coordinates should be in the same units as the backend data
+        # The GUI is responsible for converting coordinates to match backend units
+        in_area = (mjd_data >= x_min) & (mjd_data <= x_max) & (res_data >= y_min) & (res_data <= y_max)
 
         # Add to existing selection
         self._selected_mask |= in_area
@@ -408,8 +406,13 @@ class PulsarModel(QObject):
             # Create mask for remaining TOAs
             remaining_mask = ~self._selected_mask
 
-            # Update TOAs to only include remaining ones
-            self._pulsar.toas = self._pulsar.toas[remaining_mask]
+            # Use backend-specific TOA filtering
+            if hasattr(self._pulsar.toas, 'filter_toas'):
+                # MockPulsar - use the new filter_toas method
+                self._pulsar.toas = self._pulsar.toas.filter_toas(remaining_mask)
+            else:
+                # PINT - use normal subscripting
+                self._pulsar.toas = self._pulsar.toas[remaining_mask]
 
             # Clear selection
             self._selected_mask = None
@@ -422,8 +425,7 @@ class PulsarModel(QObject):
             mjd_len = len(residuals_payload.get("mjd", []))
             res_len = len(residuals_payload.get("res", []))
             if mjd_len != res_len:
-                logger.error(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
-                # This should not happen - investigate the issue
+                raise RuntimeError(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
 
             # Emit signals
             # Emit Qt signals
@@ -452,55 +454,35 @@ class PulsarModel(QObject):
             keep_mask = np.ones(self._pulsar.toas.ntoas, dtype=bool)
             keep_mask[index] = False
 
-            # Update TOAs to only include remaining ones
-            # For MockPulsar, we need to create a new MockTOAs object with filtered data
-            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # Create new MockTOAs with filtered data using the class method
-                from pylk.core.models.mock_pulsar import MockTOAs
-
-                filtered_mjds = self._pulsar.toas.get_mjds().value[keep_mask]
-                filtered_errors = self._pulsar.toas.get_errors().value[keep_mask]
-                self._pulsar.toas = MockTOAs.from_filtered_data(
-                    filtered_mjds, filtered_errors, self._pulsar.complexity
-                )
+            # Use backend-specific TOA filtering
+            if hasattr(self._pulsar.toas, 'filter_toas'):
+                # MockPulsar - use the new filter_toas method
+                self._pulsar.toas = self._pulsar.toas.filter_toas(keep_mask)
             else:
-                # For PINT, use normal subscripting
+                # PINT - use normal subscripting
                 self._pulsar.toas = self._pulsar.toas[keep_mask]
 
-            # For mock data, create new residuals with updated TOAs
-            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # Create new MockResiduals with the updated TOAs
-                from pylk.core.models.mock_pulsar import MockResiduals
-
-                new_residuals = MockResiduals(self._pulsar.toas, self._pulsar.model)
-                self._pulsar.residuals = new_residuals
-                logger.debug(f"Created new mock residuals for {len(self._pulsar.toas)} TOAs")
-
-            # Clear selection if it exists - just clear it for simplicity
+            # Clear selection if it exists
             if hasattr(self, "_selected_mask") and self._selected_mask is not None:
                 logger.debug("Clearing selection mask due to TOA deletion")
                 self._selected_mask = None
 
-            # Recompute residuals
+            # Recompute residuals to ensure consistency
             logger.debug(f"Deleting TOA at index {index}, recomputing residuals...")
-            # Always recompute residuals to ensure consistency
             residuals_payload = self.compute_prefit_residuals()
 
             # Verify data consistency
             mjd_len = len(residuals_payload.get("mjd", []))
             res_len = len(residuals_payload.get("res", []))
             if mjd_len != res_len:
-                logger.error(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
-                # This should not happen - investigate the issue
+                raise RuntimeError(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
 
             # Emit signals
             self.toasChanged.emit()
-            if hasattr(self, "_selected_mask") and self._selected_mask is not None:
-                self.selectionChanged.emit(self._selected_mask)
-            else:
-                self.selectionChanged.emit(np.array([], dtype=bool))
+            self.selectionChanged.emit(np.array([], dtype=bool))
 
             logger.info(f"Deleted TOA at index {index}")
 
         except Exception as e:
             logger.error(f"Failed to delete TOA at index {index}: {e}", exc_info=True)
+            raise
