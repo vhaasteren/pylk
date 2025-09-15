@@ -470,14 +470,20 @@ class PulsarModel(QObject):
 
                     if residuals_length == toas_length:
                         # Filter residuals using the same mask as TOAs
-                        from pylk.core.mocks.data_generator import MockResiduals
+                        from pylk.core.models.mock_pulsar import MockResiduals
 
                         # Get residuals in microseconds, filter, then convert back to seconds for MockResiduals
                         filtered_residuals_us = self._pulsar.residuals.time_resids.value[keep_mask]
                         filtered_residuals_s = (
                             filtered_residuals_us / 1e6
                         )  # Convert back to seconds
-                        self._pulsar.residuals = MockResiduals(filtered_residuals_s)
+
+                        # Create new MockResiduals with filtered data
+                        new_residuals = MockResiduals(self._pulsar.toas, self._pulsar.model)
+                        new_residuals.time_resids = (
+                            filtered_residuals_s * new_residuals.time_resids.unit
+                        )
+                        self._pulsar.residuals = new_residuals
                         logger.debug(
                             f"Updated mock residuals: removed TOA at index {index}, converted us->s"
                         )
@@ -487,7 +493,22 @@ class PulsarModel(QObject):
                         )
 
             # Update TOAs to only include remaining ones
-            self._pulsar.toas = self._pulsar.toas[keep_mask]
+            # For MockPulsar, we need to create a new MockTOAs object with filtered data
+            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
+                # Create new MockTOAs with filtered data
+                from pylk.core.models.mock_pulsar import MockTOAs
+
+                filtered_mjds = self._pulsar.toas.get_mjds().value[keep_mask]
+                filtered_errors = self._pulsar.toas.get_errors().value[keep_mask]
+                self._pulsar.toas = MockTOAs(
+                    n_toas=len(filtered_mjds), complexity=self._pulsar.complexity
+                )
+                # Update the internal data
+                self._pulsar.toas._mjds = filtered_mjds * self._pulsar.toas._mjds.unit
+                self._pulsar.toas._errors = filtered_errors * self._pulsar.toas._errors.unit
+            else:
+                # For PINT, use normal subscripting
+                self._pulsar.toas = self._pulsar.toas[keep_mask]
 
             # Clear selection if it exists
             if hasattr(self, "_selected_mask") and self._selected_mask is not None:
