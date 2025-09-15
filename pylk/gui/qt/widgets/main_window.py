@@ -54,6 +54,9 @@ class MainWindow(QMainWindow):
 
         self._init_ui()
         self._restore_geometry()
+        
+        # Connect fitting signals after UI is initialized
+        self._connect_fitting_signals()
 
         # Load files on startup if provided (after UI is initialized)
         if parfile and timfile:
@@ -246,7 +249,7 @@ class MainWindow(QMainWindow):
 
         # Fitter selection
         self.fitter_combo = QComboBox()
-        self.fitter_combo.addItems(["WLS", "GLS", "MCMC"])
+        self.fitter_combo.addItems(["WLSFitter", "GLSFitter", "PowellFitter"])
 
         # Add to first row
         first_row.addWidget(self.fit_btn)
@@ -600,7 +603,7 @@ class MainWindow(QMainWindow):
             # Get fitting options from options bar
             fitting_options = {
                 "fitter": (
-                    self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLS"
+                    self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLSFitter"
                 ),
                 "subtract_mean": (
                     self.subtract_mean_cb.isChecked()

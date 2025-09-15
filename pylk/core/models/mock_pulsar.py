@@ -56,9 +56,7 @@ class MockTimingModel:
     def __getitem__(self, name: str) -> Any:
         """Get parameter by name using subscripting"""
         if name in self._params:
-            return self._params[
-                name
-            ].value  # Return the value (Quantity) instead of the parameter object
+            return self._params[name]  # Return the parameter object, not just the value
         raise KeyError(f"Parameter '{name}' not found")
 
     @property
@@ -72,9 +70,14 @@ class MockTimingModel:
         self._free_params = params
 
     @property
-    def params(self) -> List[str]:
-        """Get all parameter names"""
-        return list(self._params.keys())
+    def fittable_params(self) -> List[str]:
+        """Get fittable parameters (same as free_params for mock)"""
+        return self._free_params
+
+    @property
+    def params(self) -> Dict[str, Any]:
+        """Get all parameters as a dictionary"""
+        return self._params
 
     @property
     def components(self) -> Dict[str, Any]:
@@ -482,4 +485,27 @@ class MockPulsar(BasePulsar):
             "chi2": self._mock_residuals.chi2,
             "reduced_chi2": self._mock_residuals.reduced_chi2,
             "dof": self._mock_residuals.dof,
+        }
+
+    def get_parameter_values(self) -> Dict[str, Any]:
+        """Get all parameter values with units preserved."""
+        params = {}
+        for param_name in self._mock_model.params:
+            params[param_name] = self.get_parameter_value(param_name)
+        return params
+
+    def update_parameter_states(self, selected_parameters: List[str]) -> None:
+        """Update parameter states (frozen/unfrozen)."""
+        self._mock_model.free_params = selected_parameters
+
+    def compute_residuals(self) -> Dict[str, Any]:
+        """Compute residuals with units preserved."""
+        # Create residuals if they don't exist
+        if not hasattr(self, '_mock_residuals') or self._mock_residuals is None:
+            self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
+        
+        return {
+            "mjd": self._mock_toas.get_mjds(),  # Get MJDs from TOAs
+            "res": self._mock_residuals.time_resids,  # Use time_resids as residuals
+            "err": self._mock_toas.get_errors()  # Get errors from TOAs
         }

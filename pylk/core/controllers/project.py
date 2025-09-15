@@ -139,29 +139,20 @@ class ProjectController(QObject):
             self.fitStarted.emit()
             self.fitProgress.emit("Starting fit...")
 
-            # TODO: Implement actual PINT fitting logic
-            # For now, simulate fitting process
+            # Perform actual fitting using PulsarModel
             self.fitProgress.emit("Fitting parameters...")
+            fit_results = self._model.fit_model(selected_parameters, fitting_options)
 
-            # Simulate parameter changes
-            param_changes = {param: {"old": 0.0, "new": 1.0} for param in selected_parameters}
-            self.parametersChanged.emit(param_changes)
-
-            # Simulate statistics update
-            stats = {
-                "chi2": 1234.56,
-                "rms": 0.123,
-                "dof": 100,
-                "reduced_chi2": 12.35,
-                "ntoa": 150,
-                "npar": len(selected_parameters),
-            }
+            # Emit statistics update
+            stats = fit_results.get("statistics", {})
             self.statisticsUpdated.emit(stats)
 
+            # Emit parameter changes
+            param_changes = fit_results.get("parameters", {})
+            self.parametersChanged.emit(param_changes)
+
             self.fitProgress.emit("Fit completed successfully")
-            self.fitCompleted.emit(
-                {"parameters": param_changes, "statistics": stats, "success": True}
-            )
+            self.fitCompleted.emit(fit_results)
 
         except Exception as e:
             self.fitFailed.emit(f"Fitting failed: {str(e)}")
@@ -172,26 +163,28 @@ class ProjectController(QObject):
             self.fitFailed.emit("No active project to re-fit")
             return
 
+        if not self._model.is_fitted:
+            self.fitFailed.emit("No fit to refit")
+            return
+
         try:
             self.fitStarted.emit()
             self.fitProgress.emit("Starting re-fit...")
 
-            # TODO: Implement actual PINT re-fitting logic
-            self.fitProgress.emit("Re-fitting with current parameters...")
+            # Get current fitted parameters and re-fit with them
+            current_params = list(self._model.get_parameter_values().keys())
+            fit_results = self._model.fit_model(current_params, {"fitter": "GLSFitter"})
 
-            # Simulate re-fit completion
-            stats = {
-                "chi2": 1200.00,
-                "rms": 0.115,
-                "dof": 100,
-                "reduced_chi2": 12.00,
-                "ntoa": 150,
-                "npar": 5,
-            }
+            # Emit statistics update
+            stats = fit_results.get("statistics", {})
             self.statisticsUpdated.emit(stats)
 
+            # Emit parameter changes
+            param_changes = fit_results.get("parameters", {})
+            self.parametersChanged.emit(param_changes)
+
             self.fitProgress.emit("Re-fit completed successfully")
-            self.fitCompleted.emit({"statistics": stats, "success": True})
+            self.fitCompleted.emit(fit_results)
 
         except Exception as e:
             self.fitFailed.emit(f"Re-fitting failed: {str(e)}")
@@ -202,11 +195,16 @@ class ProjectController(QObject):
             self.fitFailed.emit("No active project to revert")
             return
 
+        if not self._model.is_fitted:
+            self.fitFailed.emit("No fit to revert")
+            return
+
         try:
             self.fitProgress.emit("Reverting to pre-fit state...")
 
-            # TODO: Implement actual PINT revert logic
-            # Simulate revert completion
+            # Use PulsarModel's revert method
+            self._model.revert_to_prefit()
+
             self.fitProgress.emit("Reverted to pre-fit state")
             self.fitCompleted.emit({"reverted": True, "success": True})
 
@@ -219,11 +217,16 @@ class ProjectController(QObject):
             self.fitFailed.emit("No active project to reset")
             return
 
+        if not self._model.is_fitted:
+            self.fitFailed.emit("No fit to reset")
+            return
+
         try:
             self.fitProgress.emit("Resetting fitting state...")
 
-            # TODO: Implement actual PINT reset logic
-            # Simulate reset completion
+            # Use PulsarModel's reset method
+            self._model.reset_to_original()
+
             self.fitProgress.emit("Fitting state reset")
             self.fitCompleted.emit({"reset": True, "success": True})
 

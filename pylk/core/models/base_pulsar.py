@@ -144,12 +144,16 @@ class BasePulsar(ABC):
             raise NotImplementedError("Fitter does not support fitting")
 
         return {
-            "chi2": getattr(fitter.resids, "chi2", None) if hasattr(fitter, "resids") else None,
-            "reduced_chi2": (
-                getattr(fitter.resids, "reduced_chi2", None) if hasattr(fitter, "resids") else None
-            ),
-            "dof": getattr(fitter.resids, "dof", None) if hasattr(fitter, "resids") else None,
-            "fitter": fitter,
+            "success": True,
+            "statistics": {
+                "chi2": getattr(fitter.resids, "chi2", None) if hasattr(fitter, "resids") else None,
+                "reduced_chi2": (
+                    getattr(fitter.resids, "reduced_chi2", None) if hasattr(fitter, "resids") else None
+                ),
+                "dof": getattr(fitter.resids, "dof", None) if hasattr(fitter, "resids") else None,
+                "rms": getattr(fitter.resids, "rms", None) if hasattr(fitter, "resids") else None,
+            },
+            "parameters": self.get_parameter_values(),
         }
 
     def get_parameter_value(self, param_name: str) -> Any:
@@ -270,3 +274,38 @@ class BasePulsar(ABC):
             data["rms_us"] = 0.0
 
         return data
+
+    def get_parameter_values(self) -> Dict[str, Any]:
+        """Get all parameter values with units preserved.
+        
+        Returns:
+            Dictionary mapping parameter names to their values with units
+        """
+        params = {}
+        if hasattr(self.model, "params"):
+            for param_name in self.model.params:
+                params[param_name] = self.get_parameter_value(param_name)
+        return params
+
+    def update_parameter_states(self, selected_parameters: List[str]) -> None:
+        """Update parameter states (frozen/unfrozen).
+        
+        Args:
+            selected_parameters: List of parameters to unfreeze (others will be frozen)
+        """
+        if hasattr(self.model, "free_params"):
+            self.model.free_params = selected_parameters
+
+    def compute_residuals(self) -> Dict[str, Any]:
+        """Compute residuals with units preserved.
+        
+        Returns:
+            Dictionary containing residuals with units
+        """
+        # This is a placeholder - subclasses should implement this
+        # For now, return empty residuals
+        return {
+            "mjd": [],
+            "res": [],
+            "err": []
+        }

@@ -7,7 +7,7 @@ TOAs, and Fitter objects with a thin interface for direct object access.
 
 from io import StringIO
 from pathlib import Path
-from typing import Any, Dict, Union
+from typing import Any, Dict, List, Union
 
 from .base_pulsar import BasePulsar
 
@@ -136,12 +136,13 @@ class PintPulsar(BasePulsar):
     def create_fitter(self, fitter_type: str = "auto", downhill: bool = True, **kwargs) -> Any:
         """Create PINT fitter (follows PINT patterns)"""
         from pint.fitter import Fitter
+        import pint.fitter as fitter_module
 
         if fitter_type == "auto":
             self._fitter = Fitter.auto(self._toas, self._model, downhill=downhill, **kwargs)
         else:
-            # Create specific fitter type
-            fitter_class = getattr(Fitter, fitter_type, None)
+            # Create specific fitter type - get from module, not Fitter class
+            fitter_class = getattr(fitter_module, fitter_type, None)
             if fitter_class is None:
                 raise ValueError(f"Unknown fitter type: {fitter_type}")
             self._fitter = fitter_class(self._toas, self._model, **kwargs)
@@ -274,3 +275,34 @@ class PintPulsar(BasePulsar):
             info["ntoas"] = self._toas.ntoas
 
         return info
+
+    def get_parameter_values(self) -> Dict[str, Any]:
+        """Get all parameter values with units preserved."""
+        params = {}
+        if hasattr(self._model, "params"):
+            for param_name in self._model.params:
+                params[param_name] = self.get_parameter_value(param_name)
+        return params
+
+    def update_parameter_states(self, selected_parameters: List[str]) -> None:
+        """Update parameter states (frozen/unfrozen)."""
+        if hasattr(self._model, "free_params"):
+            self._model.free_params = selected_parameters
+
+    def compute_residuals(self) -> Dict[str, Any]:
+        """Compute residuals with units preserved."""
+        if not self._model or not self._toas:
+            return {"mjd": [], "res": [], "err": []}
+        
+        try:
+            from pint.residuals import Residuals
+            residuals = Residuals(self._toas, self._model)
+            
+            return {
+                "mjd": residuals.get_MJDs(),
+                "res": residuals.resids,
+                "err": residuals.get_data_error()
+            }
+        except ImportError:
+            # Fallback if PINT not available
+            return {"mjd": [], "res": [], "err": []}
