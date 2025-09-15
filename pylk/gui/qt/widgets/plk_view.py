@@ -42,13 +42,13 @@ class PlkView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        # Create matplotlib figure
-        self._figure = Figure(figsize=(10, 6), dpi=100)
+        # Create matplotlib figure with flexible sizing
+        self._figure = Figure(figsize=(8, 5), dpi=100)
         self._canvas = FigureCanvas(self._figure)
 
         # Set size policies for proper resizing
         self._canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self._canvas.setMinimumSize(800, 400)  # Minimum size for the canvas
+        self._canvas.setMinimumSize(600, 300)  # Reduced minimum size for better fit
 
         layout.addWidget(self._canvas)
 
@@ -60,12 +60,15 @@ class PlkView(QWidget):
         toolbar_layout.addStretch()
         layout.addLayout(toolbar_layout)
 
-        # Set up the plot
+        # Set up the plot with proper margins
         self._ax = self._figure.add_subplot(111)
         self._ax.set_xlabel("MJD")
         self._ax.set_ylabel("Residual (μs)")
         self._ax.grid(True, alpha=0.3)
         self._ax.set_title("No data loaded")
+
+        # Ensure the subplot uses the full available space
+        self._figure.tight_layout()
 
         # Set size policy for the widget itself
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -190,14 +193,14 @@ class PlkView(QWidget):
             err_us = err_data
 
             # Calculate RMS - handle units properly
-            if hasattr(res_us, 'unit'):
+            if hasattr(res_us, "unit"):
                 # Extract values for RMS calculation
                 res_values = res_us.value
                 rms_us = float(np.sqrt(np.mean(res_values**2)))
             else:
                 # Plain array - use directly
                 rms_us = float(np.sqrt(np.mean(res_us**2)))
-            
+
             n = len(mjd)
 
             logger.debug(
@@ -293,13 +296,13 @@ class PlkView(QWidget):
                 mjd_vals = mjd.to(u.d).value
             else:
                 mjd_vals = mjd
-                
+
             if hasattr(res, "to"):
                 # Convert residuals to microseconds for display
                 res_vals = res.to(u.us).value
             else:
                 res_vals = res
-                
+
             if hasattr(err, "to"):
                 # Convert errors to microseconds for display
                 err_vals = err.to(u.us).value
@@ -333,7 +336,8 @@ class PlkView(QWidget):
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
 
-            # Refresh the canvas
+            # Optimize layout and refresh the canvas
+            self._figure.tight_layout()
             self._canvas.draw()
 
             # Set focus to canvas for keyboard events (especially important on initial load)
@@ -504,14 +508,14 @@ class PlkView(QWidget):
                     y_min, y_max = min(self._drag_start[1], event.ydata), max(
                         self._drag_start[1], event.ydata
                     )
-                    
+
                     # Convert coordinates to match backend units
                     import astropy.units as u
-                    
+
                     # Get backend data to check units
                     mjd_data = self._model.toas.get_mjds()
                     res_data = self._model.residuals.time_resids
-                    
+
                     # Convert coordinates to match backend units
                     if hasattr(mjd_data, "unit"):
                         # Backend has units - convert plot coordinates to match
@@ -520,7 +524,7 @@ class PlkView(QWidget):
                     else:
                         x_min_conv = x_min
                         x_max_conv = x_max
-                        
+
                     if hasattr(res_data, "unit"):
                         # Backend has units - convert plot coordinates to match
                         if res_data.unit == u.us:
@@ -538,7 +542,7 @@ class PlkView(QWidget):
                     else:
                         y_min_conv = y_min
                         y_max_conv = y_max
-                    
+
                     self._model.select_area(x_min_conv, x_max_conv, y_min_conv, y_max_conv)
                     self._clear_selection_rectangle()
                 else:
@@ -955,9 +959,23 @@ Mouse Controls:
                 return
 
             # Convert to plain arrays for plotting (extract values from Quantity objects)
-            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
-            res_vals = res_us.value if hasattr(res_us, "value") else res_us
-            err_vals = err.value if hasattr(err, "value") else err
+            # Handle units properly - convert to display units before extracting values
+            if hasattr(mjd, "to"):
+                mjd_vals = mjd.to(u.d).value
+            else:
+                mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
+
+            if hasattr(res_us, "to"):
+                # Convert residuals to microseconds for display
+                res_vals = res_us.to(u.us).value
+            else:
+                res_vals = res_us.value if hasattr(res_us, "value") else res_us
+
+            if hasattr(err, "to"):
+                # Convert errors to microseconds for display
+                err_vals = err.to(u.us).value
+            else:
+                err_vals = err.value if hasattr(err, "value") else err
 
             # Plot unselected TOAs in blue
             unselected_mask = ~selected_mask
@@ -1001,7 +1019,8 @@ Mouse Controls:
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
 
-            # Redraw the canvas
+            # Optimize layout and redraw the canvas
+            self._figure.tight_layout()
             self._canvas.draw()
 
             # Force canvas update

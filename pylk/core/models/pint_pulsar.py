@@ -94,6 +94,7 @@ class PintPulsar(BasePulsar):
         else:
             # Create residuals without fitter if needed
             from pint.residuals import Residuals
+
             return Residuals(self._toas, self._model)
 
     @residuals.setter
@@ -225,10 +226,19 @@ class PintPulsar(BasePulsar):
         if hasattr(self._toas, "freqs"):
             freqs = self._toas.freqs
             if len(freqs) > 0:
-                info["freq_min"] = float(freqs.min())
-                info["freq_max"] = float(freqs.max())
-                info["freq_mean"] = float(freqs.mean())
-                info["freq_std"] = float(freqs.std())
+                # Handle units properly - convert to dimensionless for info
+                if hasattr(freqs, "value"):
+                    # Astropy Quantity - extract value
+                    info["freq_min"] = float(freqs.min().value)
+                    info["freq_max"] = float(freqs.max().value)
+                    info["freq_mean"] = float(freqs.mean().value)
+                    info["freq_std"] = float(freqs.std().value)
+                else:
+                    # Plain array
+                    info["freq_min"] = float(freqs.min())
+                    info["freq_max"] = float(freqs.max())
+                    info["freq_mean"] = float(freqs.mean())
+                    info["freq_std"] = float(freqs.std())
 
         # Wideband data
         if hasattr(self._toas, "is_wideband"):
@@ -247,9 +257,17 @@ class PintPulsar(BasePulsar):
         if hasattr(self._toas, "get_mjds"):
             mjds = self._toas.get_mjds()
             if len(mjds) > 0:
-                info["mjd_min"] = float(mjds.min())
-                info["mjd_max"] = float(mjds.max())
-                info["mjd_span"] = float(mjds.max() - mjds.min())
+                # Handle units properly - convert to dimensionless for info
+                if hasattr(mjds, "value"):
+                    # Astropy Quantity - extract value
+                    info["mjd_min"] = float(mjds.min().value)
+                    info["mjd_max"] = float(mjds.max().value)
+                    info["mjd_span"] = float(mjds.max().value - mjds.min().value)
+                else:
+                    # Plain array
+                    info["mjd_min"] = float(mjds.min())
+                    info["mjd_max"] = float(mjds.max())
+                    info["mjd_span"] = float(mjds.max() - mjds.min())
 
         # Number of TOAs
         if hasattr(self._toas, "ntoas"):

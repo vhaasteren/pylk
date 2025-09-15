@@ -214,14 +214,14 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(self.results_panel, 0)  # Fixed height
 
         # Store central placeholder as a child widget for view switching
+        # Note: _central is not added to the layout - it's just a container for view switching
         self._central = CentralPlaceholder(right_widget)
-        right_layout.addWidget(self._central, 1)  # Expandable
         self._central.hide()  # Initially hidden
 
         splitter.addWidget(right_widget)
 
-        # Set splitter proportions (30% parameters, 70% right side)
-        splitter.setSizes([300, 700])
+        # Set splitter proportions (25% parameters, 75% right side) for better canvas space
+        splitter.setSizes([250, 750])
 
         # Connect signals
         self._connect_fitting_signals()

@@ -44,6 +44,19 @@ def is_frequency_quantity(value: Any) -> bool:
         return False
 
 
+def is_frequency_rate_quantity(value: Any) -> bool:
+    """Check if a value is a frequency rate quantity (Hz/s, MHz/yr, etc.)."""
+    if not has_units(value):
+        return False
+
+    try:
+        # Try to convert to Hz/s - if it works, it's a frequency rate quantity
+        value.to(u.Hz / u.s)
+        return True
+    except (u.UnitConversionError, AttributeError):
+        return False
+
+
 def is_angle_quantity(value: Any) -> bool:
     """Check if a value is an angle quantity (rad, deg, arcsec, etc.)."""
     if not has_units(value):
@@ -52,6 +65,19 @@ def is_angle_quantity(value: Any) -> bool:
     try:
         # Try to convert to radians - if it works, it's an angle quantity
         value.to(u.rad)
+        return True
+    except (u.UnitConversionError, AttributeError):
+        return False
+
+
+def is_angular_velocity_quantity(value: Any) -> bool:
+    """Check if a value is an angular velocity quantity (rad/s, deg/yr, mas/yr, etc.)."""
+    if not has_units(value):
+        return False
+
+    try:
+        # Try to convert to rad/s - if it works, it's an angular velocity quantity
+        value.to(u.rad / u.s)
         return True
     except (u.UnitConversionError, AttributeError):
         return False
@@ -112,10 +138,26 @@ def assert_is_frequency_quantity(value: Any, name: str = "value") -> None:
     assert is_frequency_quantity(value), f"{name} must be a frequency quantity, got {value.unit}"
 
 
+def assert_is_frequency_rate_quantity(value: Any, name: str = "value") -> None:
+    """Assert that a value is a frequency rate quantity."""
+    assert_has_units(value, name)
+    assert is_frequency_rate_quantity(
+        value
+    ), f"{name} must be a frequency rate quantity, got {value.unit}"
+
+
 def assert_is_angle_quantity(value: Any, name: str = "value") -> None:
     """Assert that a value is an angle quantity."""
     assert_has_units(value, name)
     assert is_angle_quantity(value), f"{name} must be an angle quantity, got {value.unit}"
+
+
+def assert_is_angular_velocity_quantity(value: Any, name: str = "value") -> None:
+    """Assert that a value is an angular velocity quantity."""
+    assert_has_units(value, name)
+    assert is_angular_velocity_quantity(
+        value
+    ), f"{name} must be an angular velocity quantity, got {value.unit}"
 
 
 def assert_is_dimensionless_quantity(value: Any, name: str = "value") -> None:

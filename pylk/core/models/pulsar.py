@@ -381,7 +381,9 @@ class PulsarModel(QObject):
 
         # Input coordinates should be in the same units as the backend data
         # The GUI is responsible for converting coordinates to match backend units
-        in_area = (mjd_data >= x_min) & (mjd_data <= x_max) & (res_data >= y_min) & (res_data <= y_max)
+        in_area = (
+            (mjd_data >= x_min) & (mjd_data <= x_max) & (res_data >= y_min) & (res_data <= y_max)
+        )
 
         # Add to existing selection
         self._selected_mask |= in_area
@@ -407,7 +409,7 @@ class PulsarModel(QObject):
             remaining_mask = ~self._selected_mask
 
             # Use backend-specific TOA filtering
-            if hasattr(self._pulsar.toas, 'filter_toas'):
+            if hasattr(self._pulsar.toas, "filter_toas"):
                 # MockPulsar - use the new filter_toas method
                 self._pulsar.toas = self._pulsar.toas.filter_toas(remaining_mask)
             else:
@@ -425,7 +427,9 @@ class PulsarModel(QObject):
             mjd_len = len(residuals_payload.get("mjd", []))
             res_len = len(residuals_payload.get("res", []))
             if mjd_len != res_len:
-                raise RuntimeError(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
+                raise RuntimeError(
+                    f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}"
+                )
 
             # Emit signals
             # Emit Qt signals
@@ -455,7 +459,7 @@ class PulsarModel(QObject):
             keep_mask[index] = False
 
             # Use backend-specific TOA filtering
-            if hasattr(self._pulsar.toas, 'filter_toas'):
+            if hasattr(self._pulsar.toas, "filter_toas"):
                 # MockPulsar - use the new filter_toas method
                 self._pulsar.toas = self._pulsar.toas.filter_toas(keep_mask)
             else:
@@ -475,7 +479,9 @@ class PulsarModel(QObject):
             mjd_len = len(residuals_payload.get("mjd", []))
             res_len = len(residuals_payload.get("res", []))
             if mjd_len != res_len:
-                raise RuntimeError(f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}")
+                raise RuntimeError(
+                    f"Data length mismatch after deletion: MJD={mjd_len}, Res={res_len}"
+                )
 
             # Emit signals
             self.toasChanged.emit()
