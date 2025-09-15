@@ -75,6 +75,11 @@ class MockTimingModel:
         return list(self._params.keys())
 
     @property
+    def fittable_params(self) -> List[str]:
+        """Get fittable parameters (same as free_params for MockPulsar)"""
+        return self._free_params
+
+    @property
     def components(self) -> Dict[str, Any]:
         """Get components dictionary for GUI compatibility"""
         # Create a simple components structure for GUI compatibility
@@ -191,6 +196,47 @@ class MockTOAs:
         """Get number of TOAs (for len() calls)"""
         return self.n_toas
 
+    @classmethod
+    def from_filtered_data(
+        cls, mjds: np.ndarray, errors: np.ndarray, complexity: str
+    ) -> "MockTOAs":
+        """Create MockTOAs from filtered data (for TOA deletion)"""
+        instance = cls.__new__(cls)
+        instance.n_toas = len(mjds)
+        instance.complexity = complexity
+
+        # Set the filtered data directly with proper units
+        instance._mjds = mjds * u.d
+        instance._errors = errors * u.us
+
+        # Generate other data based on complexity
+        if complexity == "simple":
+            instance._freqs = np.full(instance.n_toas, 1400.0) * u.MHz
+        elif complexity == "medium":
+            instance._freqs = np.random.uniform(400, 2000, instance.n_toas) * u.MHz
+        else:  # complex
+            instance._freqs = np.random.uniform(300, 3000, instance.n_toas) * u.MHz
+
+        # Generate observatory codes
+        observatories = ["@", "GBT", "AO", "VLA"]
+        instance._obs = np.random.choice(observatories, instance.n_toas)
+
+        # Create table-like structure
+        instance.table = {
+            "index": np.arange(instance.n_toas),
+            "mjd": instance._mjds,
+            "freq": instance._freqs,
+            "error": instance._errors,
+            "obs": instance._obs,
+        }
+
+        # Ephemeris info
+        instance.ephem = "DE421"
+        instance.planets = True
+        instance.clock_corr_info = {"bipm_version": "BIPM2017"}
+
+        return instance
+
     @property
     def observatories(self) -> set:
         """Get observatory codes"""
@@ -272,6 +318,24 @@ class MockResiduals:
         # Statistical measures
         self.chi2 = float(np.sum((self.time_resids.value / self.toas.get_errors().value) ** 2))
         self.dof = n_toas - len(self.model.free_params)
+        self.reduced_chi2 = self.chi2 / self.dof if self.dof > 0 else 0.0
+
+    def set_residuals(self, residuals_values: np.ndarray) -> None:
+        """Set residuals with proper units handling (internal method)"""
+        # Ensure residuals are in microseconds with proper units
+        if isinstance(residuals_values, u.Quantity):
+            self.time_resids = residuals_values.to(u.us)
+        else:
+            # Assume values are in microseconds if no units provided
+            self.time_resids = residuals_values * u.us
+
+        # Update phase residuals if model has F0
+        if hasattr(self.model, "F0"):
+            self.phase_resids = self.time_resids * self.model.F0.value
+
+        # Recalculate statistical measures
+        self.chi2 = float(np.sum((self.time_resids.value / self.toas.get_errors().value) ** 2))
+        self.dof = len(self.time_resids) - len(self.model.free_params)
         self.reduced_chi2 = self.chi2 / self.dof if self.dof > 0 else 0.0
 
     def calc_chi2(self) -> float:

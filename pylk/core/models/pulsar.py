@@ -452,78 +452,39 @@ class PulsarModel(QObject):
             keep_mask = np.ones(self._pulsar.toas.ntoas, dtype=bool)
             keep_mask[index] = False
 
-            # For mock data, update residuals BEFORE updating TOAs to avoid length mismatch
-            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                if self._pulsar.residuals is not None:
-                    # Remove the deleted TOA from residuals by creating a mask
-                    residuals_length = len(self._pulsar.residuals.time_resids.value)
-                    toas_length = self._pulsar.toas.ntoas
-                    logger.debug(
-                        f"Residuals length: {residuals_length}, TOAs length: {toas_length}"
-                    )
-
-                    if residuals_length == toas_length:
-                        # Filter residuals using the same mask as TOAs
-                        # Get residuals in microseconds, filter, keep in microseconds for MockResiduals
-                        import astropy.units as u
-
-                        from pylk.core.models.mock_pulsar import MockResiduals
-
-                        filtered_residuals_us = self._pulsar.residuals.time_resids.value[keep_mask]
-
-                        # Create new MockResiduals with filtered data
-                        new_residuals = MockResiduals(self._pulsar.toas, self._pulsar.model)
-                        new_residuals.time_resids = (
-                            filtered_residuals_us * u.us
-                        )  # Keep in microseconds
-                        self._pulsar.residuals = new_residuals
-                        logger.debug(
-                            f"Updated mock residuals: removed TOA at index {index}, kept in microseconds"
-                        )
-                    else:
-                        logger.warning(
-                            f"Length mismatch: residuals={residuals_length}, toas={toas_length}, skipping residual filtering"
-                        )
-
             # Update TOAs to only include remaining ones
             # For MockPulsar, we need to create a new MockTOAs object with filtered data
             if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # Create new MockTOAs with filtered data
+                # Create new MockTOAs with filtered data using the class method
                 from pylk.core.models.mock_pulsar import MockTOAs
 
                 filtered_mjds = self._pulsar.toas.get_mjds().value[keep_mask]
                 filtered_errors = self._pulsar.toas.get_errors().value[keep_mask]
-                self._pulsar.toas = MockTOAs(
-                    n_toas=len(filtered_mjds), complexity=self._pulsar.complexity
+                self._pulsar.toas = MockTOAs.from_filtered_data(
+                    filtered_mjds, filtered_errors, self._pulsar.complexity
                 )
-                # Update the internal data
-                self._pulsar.toas._mjds = filtered_mjds * self._pulsar.toas._mjds.unit
-                self._pulsar.toas._errors = filtered_errors * self._pulsar.toas._errors.unit
             else:
                 # For PINT, use normal subscripting
                 self._pulsar.toas = self._pulsar.toas[keep_mask]
 
-            # Clear selection if it exists
+            # For mock data, create new residuals with updated TOAs
+            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
+                # Create new MockResiduals with the updated TOAs
+                from pylk.core.models.mock_pulsar import MockResiduals
+
+                new_residuals = MockResiduals(self._pulsar.toas, self._pulsar.model)
+                self._pulsar.residuals = new_residuals
+                logger.debug(f"Created new mock residuals for {len(self._pulsar.toas)} TOAs")
+
+            # Clear selection if it exists - just clear it for simplicity
             if hasattr(self, "_selected_mask") and self._selected_mask is not None:
-                # Adjust selection mask to account for deleted TOA
-                if index < len(self._selected_mask):
-                    # Remove the deleted TOA from selection mask
-                    self._selected_mask = np.concatenate(
-                        [self._selected_mask[:index], self._selected_mask[index + 1 :]]
-                    )
-                else:
-                    # If index is beyond selection mask, just clear it
-                    self._selected_mask = None
+                logger.debug("Clearing selection mask due to TOA deletion")
+                self._selected_mask = None
 
             # Recompute residuals
             logger.debug(f"Deleting TOA at index {index}, recomputing residuals...")
-            # For mock data, we already updated residuals above, so just compute normally
-            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # For mock data, compute residuals normally (already filtered above)
-                residuals_payload = self.compute_prefit_residuals()
-            else:
-                # For real data, compute normally
-                residuals_payload = self.compute_prefit_residuals()
+            # Always recompute residuals to ensure consistency
+            residuals_payload = self.compute_prefit_residuals()
 
             # Verify data consistency
             mjd_len = len(residuals_payload.get("mjd", []))

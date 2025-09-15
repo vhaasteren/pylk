@@ -233,6 +233,10 @@ class PlkView(QWidget):
             self._clear_plot()
             return
 
+        # Clear cached residuals data when residuals change
+        if hasattr(self, "_cached_residuals"):
+            self._cached_residuals = None
+
         try:
             # Extract data with safe defaults and type checking
             mjd = payload.get("mjd", [])
@@ -285,11 +289,16 @@ class PlkView(QWidget):
             # Clear previous plot
             self._ax.clear()
 
+            # Convert to plain arrays for plotting (extract values from Quantity objects)
+            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
+            res_vals = res.value if hasattr(res, "value") else res
+            err_vals = err.value if hasattr(err, "value") else err
+
             # Plot with error bars using consistent colors
             self._ax.errorbar(
-                mjd,
-                res,
-                yerr=err,
+                mjd_vals,
+                res_vals,
+                yerr=err_vals,
                 fmt="o",
                 markersize=4,
                 capsize=3,
@@ -510,7 +519,8 @@ class PlkView(QWidget):
         if not self._model:
             return
 
-        if event.inaxes != self._ax and self._drag_start:
+        # If mouse is outside the axes, don't process motion events
+        if event.inaxes != self._ax:
             return
 
         if self._drag_start and event.button == 1:
@@ -667,7 +677,8 @@ Mouse Controls:
 
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
-            self._canvas.draw()
+            # Only redraw, don't trigger full plot update
+            self._canvas.draw_idle()
 
     def _zoom_out(self) -> None:
         """Zoom out on the plot."""
@@ -685,7 +696,8 @@ Mouse Controls:
 
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
-            self._canvas.draw()
+            # Only redraw, don't trigger full plot update
+            self._canvas.draw_idle()
 
     def _reset_zoom(self) -> None:
         """Reset zoom to show all data."""
@@ -699,6 +711,19 @@ Mouse Controls:
         """Handle mouse wheel scroll events for zooming."""
         if not event.inaxes:
             return
+
+        # Prevent excessive zoom operations
+        if hasattr(self, "_last_zoom_time"):
+            import time
+
+            current_time = time.time()
+            if current_time - self._last_zoom_time < 0.1:  # 100ms debounce
+                return
+            self._last_zoom_time = current_time
+        else:
+            import time
+
+            self._last_zoom_time = time.time()
 
         if event.step > 0:
             # Scroll up - zoom in
@@ -739,30 +764,41 @@ Mouse Controls:
                 logger.debug("_coord_to_point - missing toas or residuals")
                 return None
 
-            # Get fresh residuals data from model to ensure consistent lengths
-            residuals = self._model.compute_prefit_residuals()
-            if residuals and isinstance(residuals, dict):
+            # Use cached residuals data if available, otherwise get fresh data
+            if hasattr(self, "_cached_residuals") and self._cached_residuals:
+                residuals = self._cached_residuals
                 mjd = residuals.get("mjd", [])
                 res_us = residuals.get("res", [])
                 logger.debug(
-                    f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                    f"_coord_to_point - using cached residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
-                # Fallback to model data - handle both PINT and Mock backends
-                mjd_data = self._model.toas.get_mjds()
-                res_data = self._model.residuals.time_resids
-
-                mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-
-                # Convert residuals to microseconds BEFORE extracting value
-                if hasattr(res_data, "to"):
-                    res_us = res_data.to("us").value  # Convert to microseconds then extract
+                # Get fresh residuals data from model to ensure consistent lengths
+                residuals = self._model.compute_prefit_residuals()
+                if residuals and isinstance(residuals, dict):
+                    mjd = residuals.get("mjd", [])
+                    res_us = residuals.get("res", [])
+                    # Cache the data for future use
+                    self._cached_residuals = residuals
+                    logger.debug(
+                        f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                    )
                 else:
-                    res_us = res_data.value if hasattr(res_data, "value") else res_data
+                    # Fallback to model data - handle both PINT and Mock backends
+                    mjd_data = self._model.toas.get_mjds()
+                    res_data = self._model.residuals.time_resids
 
-                logger.debug(
-                    f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
-                )
+                    mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+
+                    # Convert residuals to microseconds BEFORE extracting value
+                    if hasattr(res_data, "to"):
+                        res_us = res_data.to("us").value  # Convert to microseconds then extract
+                    else:
+                        res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+                    logger.debug(
+                        f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
+                    )
 
             # Validate data lengths match
             if len(mjd) != len(res_us):
@@ -817,7 +853,8 @@ Mouse Controls:
                 linestyle="--",
             )
         )
-        self._canvas.draw()
+        # Use draw_idle() to prevent issues when mouse leaves canvas
+        self._canvas.draw_idle()
 
     def _clear_selection_rectangle(self) -> None:
         """Remove selection rectangle."""
@@ -828,7 +865,8 @@ Mouse Controls:
                 # If removal fails, just clear the reference
                 pass
             self._drag_rectangle = None
-            self._canvas.draw()
+            # Use draw_idle() to prevent issues when mouse leaves canvas
+            self._canvas.draw_idle()
 
     def _update_plot_with_selection(self, selected_mask: np.ndarray, residuals: dict) -> None:
         """Update the plot to show selected/unselected TOAs with different colors."""
@@ -871,13 +909,18 @@ Mouse Controls:
                 )
                 return
 
+            # Convert to plain arrays for plotting (extract values from Quantity objects)
+            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
+            res_vals = res_us.value if hasattr(res_us, "value") else res_us
+            err_vals = err.value if hasattr(err, "value") else err
+
             # Plot unselected TOAs in blue
             unselected_mask = ~selected_mask
             if np.any(unselected_mask):
                 self._ax.errorbar(
-                    mjd[unselected_mask],
-                    res_us[unselected_mask],
-                    yerr=err[unselected_mask],
+                    mjd_vals[unselected_mask],
+                    res_vals[unselected_mask],
+                    yerr=err_vals[unselected_mask],
                     fmt="o",
                     markersize=4,
                     capsize=3,
@@ -888,9 +931,9 @@ Mouse Controls:
             # Plot selected TOAs in orange (larger markers)
             if np.any(selected_mask):
                 self._ax.errorbar(
-                    mjd[selected_mask],
-                    res_us[selected_mask],
-                    yerr=err[selected_mask],
+                    mjd_vals[selected_mask],
+                    res_vals[selected_mask],
+                    yerr=err_vals[selected_mask],
                     fmt="o",
                     markersize=6,
                     capsize=4,
