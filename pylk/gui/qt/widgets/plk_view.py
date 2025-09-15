@@ -178,9 +178,22 @@ class PlkView(QWidget):
 
         try:
             # Extract data from the model's residuals and TOAs
-            mjd = self._model.toas.get_mjds().value
-            res_us = self._model.residuals.time_resids.to("us").value
-            err_us = self._model.toas.get_errors().to("us").value
+            # Handle both PINT and Mock backends
+            mjd_data = self._model.toas.get_mjds()
+            res_data = self._model.residuals.time_resids
+            err_data = self._model.toas.get_errors()
+
+            # Convert to plain arrays, handling both PINT and Mock objects
+            mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+            res_us = res_data.value if hasattr(res_data, "value") else res_data
+            err_us = err_data.value if hasattr(err_data, "value") else err_data
+
+            # For PINT objects, convert to microseconds if needed
+            if hasattr(res_data, "unit") and str(res_data.unit) != "us":
+                res_us = res_us * 1e6  # Convert from seconds to microseconds
+            if hasattr(err_data, "unit") and str(err_data.unit) != "us":
+                err_us = err_us * 1e6  # Convert from seconds to microseconds
+
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
 
@@ -730,9 +743,17 @@ Mouse Controls:
                     f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
-                # Fallback to model data
-                mjd = self._model.toas.get_mjds().value
-                res_us = self._model.residuals.time_resids.to("us").value
+                # Fallback to model data - handle both PINT and Mock backends
+                mjd_data = self._model.toas.get_mjds()
+                res_data = self._model.residuals.time_resids
+
+                mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+                res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+                # For PINT objects, convert to microseconds if needed
+                if hasattr(res_data, "unit") and str(res_data.unit) != "us":
+                    res_us = res_us * 1e6  # Convert from seconds to microseconds
+
                 logger.debug(
                     f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )

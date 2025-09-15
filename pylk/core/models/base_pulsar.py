@@ -232,7 +232,19 @@ class BasePulsar(ABC):
             import numpy as np
 
             res_array = np.array(data["res"])  # Ensure it's a numpy array
-            res_us = res_array * 1e6  # Convert to microseconds
+
+            # Check if residuals are already in microseconds (from MockPulsar)
+            # or need conversion from seconds (from PINT)
+            if hasattr(resids, "time_resids") and hasattr(resids.time_resids, "unit"):
+                # If it has units, check if it's already in microseconds
+                if str(resids.time_resids.unit) == "us":
+                    res_us = res_array  # Already in microseconds
+                else:
+                    res_us = res_array * 1e6  # Convert to microseconds
+            else:
+                # Assume PINT residuals are in seconds, convert to microseconds
+                res_us = res_array * 1e6
+
             data["rms_us"] = float(np.sqrt(np.mean(res_us**2)))
         else:
             data["rms_us"] = 0.0

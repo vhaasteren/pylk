@@ -357,9 +357,16 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
-        # Get current plot data
-        mjd = self._pulsar.toas.get_mjds().value
-        res_us = self._pulsar.residuals.time_resids.value
+        # Get current plot data - handle both PINT and Mock backends
+        mjd_data = self._pulsar.toas.get_mjds()
+        res_data = self._pulsar.residuals.time_resids
+
+        mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+        res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+        # For PINT objects, convert to microseconds if needed
+        if hasattr(res_data, "unit") and str(res_data.unit) != "us":
+            res_us = res_us * 1e6  # Convert from seconds to microseconds
 
         # Find TOAs within the area
         in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)

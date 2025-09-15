@@ -53,6 +53,12 @@ class MockTimingModel:
             return self._params[name]
         raise AttributeError(f"Parameter '{name}' not found")
 
+    def __getitem__(self, name: str) -> Any:
+        """Get parameter by name using subscripting"""
+        if name in self._params:
+            return self._params[name]
+        raise KeyError(f"Parameter '{name}' not found")
+
     @property
     def free_params(self) -> List[str]:
         """Get free parameters"""
@@ -67,6 +73,44 @@ class MockTimingModel:
     def params(self) -> List[str]:
         """Get all parameter names"""
         return list(self._params.keys())
+
+    @property
+    def fittable_params(self) -> List[str]:
+        """Get fittable parameters (same as free_params for MockPulsar)"""
+        return self._free_params
+
+    @property
+    def components(self) -> Dict[str, Any]:
+        """Get components dictionary for GUI compatibility"""
+        # Create a simple components structure for GUI compatibility
+        # Group parameters by logical components
+        components = {}
+
+        # Basic timing parameters
+        basic_params = ["F0", "F1", "F2"]
+        components["Timing"] = type(
+            "Component", (), {"params": [p for p in basic_params if p in self._params]}
+        )()
+
+        # Astrometric parameters
+        astro_params = ["RAJ", "DECJ"]
+        components["Astrometry"] = type(
+            "Component", (), {"params": [p for p in astro_params if p in self._params]}
+        )()
+
+        # Dispersion parameters
+        dm_params = ["DM"]
+        components["Dispersion"] = type(
+            "Component", (), {"params": [p for p in dm_params if p in self._params]}
+        )()
+
+        # Binary parameters
+        binary_params = ["PB", "A1", "ECC", "T0"]
+        components["Binary"] = type(
+            "Component", (), {"params": [p for p in binary_params if p in self._params]}
+        )()
+
+        return components
 
 
 class MockParameter:
