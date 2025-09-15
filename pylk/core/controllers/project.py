@@ -24,19 +24,26 @@ class ProjectController(QObject):
     parametersChanged = pyqtSignal(dict)  # Parameter changes
     statisticsUpdated = pyqtSignal(dict)  # Fit statistics updated
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None, default_backend: str = "pint") -> None:
         """Initialize the project controller.
 
         Args:
             parent: Optional parent QObject
+            default_backend: Default backend type to use
         """
         super().__init__(parent)
         self._model: PulsarModel | None = None
+        self._default_backend = default_backend
 
     @property
     def model(self) -> PulsarModel | None:
         """The current pulsar model."""
         return self._model
+
+    @property
+    def current_backend(self) -> str:
+        """The current backend type."""
+        return self._model.backend_type if self._model else self._default_backend
 
     def is_active(self) -> bool:
         """Check if the controller is active."""
@@ -75,8 +82,8 @@ class ProjectController(QObject):
         # Close any existing project
         self.close_project()
 
-        # Create new model
-        self._model = PulsarModel(self)
+        # Create new model with default backend
+        self._model = PulsarModel(self, backend=self._default_backend)
 
         # Load the project
         self._model.load(par_path, tim_path, fitter, ephem)
@@ -98,8 +105,8 @@ class ProjectController(QObject):
         # Close any existing project
         self.close_project()
 
-        # Create new model
-        self._model = PulsarModel(self)
+        # Create new model with mock backend
+        self._model = PulsarModel(self, backend="mock")
 
         # Load mock data
         self._model.load_mock_data()

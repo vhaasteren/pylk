@@ -421,7 +421,11 @@ class TestMockPulsar:
         # Test residuals data
         resids_data = pulsar.get_residuals_data()
         assert isinstance(resids_data, dict)
-        assert "time_resids" in resids_data
+        assert "mjd" in resids_data
+        assert "res" in resids_data
+        assert "err" in resids_data
+        assert "n" in resids_data
+        assert "rms_us" in resids_data
         assert "chi2" in resids_data
 
     def test_fit_method(self):

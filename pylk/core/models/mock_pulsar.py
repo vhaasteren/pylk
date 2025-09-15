@@ -148,6 +148,10 @@ class MockTOAs:
         """Get number of TOAs"""
         return self.n_toas
 
+    def __len__(self) -> int:
+        """Get number of TOAs (for len() calls)"""
+        return self.n_toas
+
     @property
     def observatories(self) -> set:
         """Get observatory codes"""

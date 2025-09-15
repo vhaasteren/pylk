@@ -144,17 +144,20 @@ class TestBasePulsar:
         pulsar = ConcretePulsar()
         data = pulsar.get_residuals_data()
 
-        assert "time_resids" in data
-        assert "phase_resids" in data
+        # Check for new format expected by PulsarModel
+        assert "mjd" in data
+        assert "res" in data
+        assert "err" in data
+        assert "n" in data
+        assert "rms_us" in data
         assert "chi2" in data
         assert "reduced_chi2" in data
         assert "dof" in data
-        assert "mjds" in data
-        assert "errors" in data
 
         assert data["chi2"] == 100.0
         assert data["reduced_chi2"] == 1.5
         assert data["dof"] == 50
+        assert data["n"] == 3  # 3 TOAs in mock data
 
     def test_get_residuals_data_no_residuals(self):
         """Test residuals data retrieval when residuals is None."""

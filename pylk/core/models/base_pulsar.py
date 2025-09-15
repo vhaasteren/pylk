@@ -190,7 +190,7 @@ class BasePulsar(ABC):
         Get residuals data for plotting and analysis.
 
         Returns:
-            Dictionary with residuals data
+            Dictionary with residuals data in format expected by PulsarModel
         """
         if not hasattr(self, "residuals") or self.residuals is None:
             return {}
@@ -198,11 +198,26 @@ class BasePulsar(ABC):
         resids = self.residuals
         data = {}
 
-        # Time residuals
+        # Get TOA data
+        if hasattr(self, "toas") and self.toas is not None:
+            mjds = self.toas.get_mjds()
+            errors = self.toas.get_errors()
+
+            # Handle both plain arrays and astropy quantities
+            mjd_values = mjds.value if hasattr(mjds, "value") else mjds
+            error_values = errors.value if hasattr(errors, "value") else errors
+
+            data["mjd"] = mjd_values
+            data["err"] = error_values
+            data["n"] = len(mjd_values)
+
+        # Get residuals data
         if hasattr(resids, "time_resids"):
-            data["time_resids"] = resids.time_resids
-        if hasattr(resids, "phase_resids"):
-            data["phase_resids"] = resids.phase_resids
+            res_values = resids.time_resids
+            # Handle both plain arrays and astropy quantities
+            if hasattr(res_values, "value"):
+                res_values = res_values.value
+            data["res"] = res_values
 
         # Statistical measures
         if hasattr(resids, "chi2"):
@@ -212,11 +227,14 @@ class BasePulsar(ABC):
         if hasattr(resids, "dof"):
             data["dof"] = resids.dof
 
-        # TOA information
-        if hasattr(self, "toas") and self.toas is not None:
-            if hasattr(self.toas, "get_mjds"):
-                data["mjds"] = self.toas.get_mjds()
-            if hasattr(self.toas, "get_errors"):
-                data["errors"] = self.toas.get_errors()
+        # Calculate RMS in microseconds
+        if "res" in data:
+            import numpy as np
+
+            res_array = np.array(data["res"])  # Ensure it's a numpy array
+            res_us = res_array * 1e6  # Convert to microseconds
+            data["rms_us"] = float(np.sqrt(np.mean(res_us**2)))
+        else:
+            data["rms_us"] = 0.0
 
         return data

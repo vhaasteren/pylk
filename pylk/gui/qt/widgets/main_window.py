@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -151,14 +152,26 @@ class MainWindow(QMainWindow):
         sb = QStatusBar(self)
         self.setStatusBar(sb)
 
+        # Add backend display (read-only edit box) to status bar
+        self.backend_display = QLineEdit()
+        self.backend_display.setText("PINT")
+        self.backend_display.setReadOnly(True)
+        self.backend_display.setMaximumWidth(80)
+        self.backend_display.setStyleSheet(
+            "QLineEdit { background-color: #f0f0f0; border: 1px solid #ccc; }"
+        )
+
         # Add log level dropdown to status bar
         self.log_level_combo = QComboBox()
         self.log_level_combo.addItems(["DEBUG", "INFO", "WARNING", "ERROR"])
         self.log_level_combo.setCurrentText("INFO")
         self.log_level_combo.currentTextChanged.connect(self._on_log_level_changed)
 
+        # Add widgets to status bar (right to left order for permanent widgets)
         sb.addPermanentWidget(QLabel("Log Level:"))
         sb.addPermanentWidget(self.log_level_combo)
+        sb.addPermanentWidget(QLabel("  |  Backend:"))
+        sb.addPermanentWidget(self.backend_display)
 
         self._set_status("Ready")
 
@@ -502,6 +515,9 @@ class MainWindow(QMainWindow):
         tim_name = model.tim_path.split("/")[-1] if model.tim_path else "Unknown"
         self._set_status(f"Loaded PAR: {par_name} | TIM: {tim_name}")
 
+        # Update backend display
+        self._update_backend_display(model.backend_type)
+
         # Connect model to parameter panel (pass underlying PINT model)
         if hasattr(self, "parameter_panel"):
             self.parameter_panel.set_model(model.model)
@@ -510,6 +526,8 @@ class MainWindow(QMainWindow):
 
     def _on_project_closed(self) -> None:
         """Handle project closed signal."""
+        # Reset backend display to default
+        self._update_backend_display(self._project_controller.current_backend)
         self._show_placeholder_view()
 
     def _show_plotting_view(self, model: Any) -> None:
@@ -720,6 +738,10 @@ class MainWindow(QMainWindow):
         """Handle log level changed signal from status bar."""
         # Could add log level change tracking here if needed
         pass
+
+    def _update_backend_display(self, backend: str) -> None:
+        """Update the backend display in the status bar."""
+        self.backend_display.setText(backend.upper())
 
     # ---------- Utilities ----------
     def _set_status(self, text: str) -> None:

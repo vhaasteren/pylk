@@ -10,7 +10,9 @@ import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..logging_config import get_logger
-from ..mocks import generate_mock_pulsar_data
+from .base_pulsar import BasePulsar
+from .mock_pulsar import MockPulsar
+from .pint_pulsar import PintPulsar
 
 logger = get_logger(__name__)
 
@@ -51,33 +53,34 @@ class PulsarModel(QObject):
     modelChanged = pyqtSignal()  # Model parameters changed
     toasChanged = pyqtSignal()  # TOA data changed
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None, backend: str = "pint") -> None:
         """Initialize the pulsar model.
 
         Args:
             parent: Optional parent QObject
+            backend: Backend type ("pint" or "mock")
         """
         super().__init__(parent)
-        self._model: Any = None
-        self._toas: Any = None
-        self._residuals: Any = None
+        self._backend_type = backend
+        self._pulsar: BasePulsar | None = None
         self._par_path: str | None = None
         self._tim_path: str | None = None
+        self._selected_mask: np.ndarray | None = None
 
     @property
     def model(self) -> Any:
         """The loaded timing model."""
-        return self._model
+        return self._pulsar.model if self._pulsar else None
 
     @property
     def toas(self) -> Any:
         """The loaded TOAs."""
-        return self._toas
+        return self._pulsar.toas if self._pulsar else None
 
     @property
     def residuals(self) -> Any:
         """The pre-fit residuals."""
-        return self._residuals
+        return self._pulsar.residuals if self._pulsar else None
 
     @property
     def par_path(self) -> str | None:
@@ -90,24 +93,34 @@ class PulsarModel(QObject):
         return self._tim_path
 
     @property
+    def backend_type(self) -> str:
+        """The current backend type."""
+        return self._backend_type
+
+    @property
     def is_loaded(self) -> bool:
         """True if both PAR and TIM files are loaded."""
-        return self._model is not None and self._toas is not None
+        return (
+            self._pulsar is not None
+            and self._pulsar.model is not None
+            and self._pulsar.toas is not None
+        )
 
     def get_data(self) -> Any:
         """Get the current data."""
         return {
-            "model": self._model,
-            "toas": self._toas,
-            "residuals": self._residuals,
+            "model": self.model,
+            "toas": self.toas,
+            "residuals": self.residuals,
             "par_path": self._par_path,
             "tim_path": self._tim_path,
+            "backend_type": self._backend_type,
         }
 
     def load(
         self, par_path: str, tim_path: str, fitter: str = "auto", ephem: str | None = None
     ) -> None:
-        """Load PAR and TIM files using PINT.
+        """Load PAR and TIM files using the current backend.
 
         Args:
             par_path: Path to PAR file
@@ -115,28 +128,33 @@ class PulsarModel(QObject):
             fitter: Fitter type (default: "auto")
             ephem: Ephemeris to use (default: None for PINT default)
         """
-        if not PINT_AVAILABLE:
-            raise ImportError("PINT is not available")
-
         try:
             par_path = str(Path(par_path).resolve())
             tim_path = str(Path(tim_path).resolve())
 
             logger.info(f"Loading PAR file: {par_path}")
             logger.info(f"Loading TIM file: {tim_path}")
+            logger.info(f"Using backend: {self._backend_type}")
 
-            # Use PINT's robust loading function
-            self._model, self._toas = get_model_and_toas(par_path, tim_path)
+            # Create backend-specific pulsar
+            if self._backend_type == "pint":
+                self._pulsar = PintPulsar(par_path=par_path, tim_path=tim_path)
+            elif self._backend_type == "mock":
+                raise ValueError(
+                    "Mock backend cannot load from files - use load_mock_data() instead"
+                )
+            else:
+                raise ValueError(f"Unknown backend type: {self._backend_type}")
 
             self._par_path = par_path
             self._tim_path = tim_path
 
-            logger.info(f"Successfully loaded model: {self._model.PSR.value}")
-            logger.info(f"Loaded {len(self._toas)} TOAs")
+            logger.info(f"Successfully loaded model with {self._backend_type} backend")
+            logger.info(f"Loaded {self._pulsar.toas.ntoas} TOAs")
 
             # Initialize selection mask
-            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
-            logger.debug(f"Initialized selection mask for {len(self._toas)} TOAs")
+            self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
+            logger.debug(f"Initialized selection mask for {self._pulsar.toas.ntoas} TOAs")
 
             # Emit Qt signals
             self.modelChanged.emit()
@@ -151,30 +169,31 @@ class PulsarModel(QObject):
             self.clear()
             raise
 
-    def load_mock_data(self) -> None:
+    def load_mock_data(self, complexity: str = "simple", n_toas: int = 100) -> None:
         """Load mock pulsar data for testing purposes.
 
-        This method generates synthetic pulsar data with predefined characteristics:
-        - 100 TOAs in the range [54000, 60000] seconds
-        - Residuals following a sine function: sin(TOA * π * 2 / 2000) * 1e-7
-        - Constant errors of 1e-7 seconds
+        Args:
+            complexity: Complexity level ("simple", "medium", "complex")
+            n_toas: Number of TOAs to generate
         """
         try:
-            logger.info("Loading mock pulsar data for testing")
+            logger.info(f"Loading mock pulsar data: complexity={complexity}, n_toas={n_toas}")
 
-            # Generate mock data
-            self._model, self._toas, self._residuals = generate_mock_pulsar_data()
+            # Force mock backend for mock data
+            self._backend_type = "mock"
+
+            # Create mock pulsar
+            self._pulsar = MockPulsar(complexity=complexity, n_toas=n_toas)
 
             # Set mock paths
             self._par_path = "MOCK_PAR"
             self._tim_path = "MOCK_TIM"
 
-            logger.info(f"Successfully loaded mock model: {self._model.PSR.value}")
-            logger.info(f"Loaded {len(self._toas)} mock TOAs")
+            logger.info(f"Successfully loaded mock model with {n_toas} TOAs")
 
             # Initialize selection mask
-            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
-            logger.debug(f"Initialized selection mask for {len(self._toas)} mock TOAs")
+            self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
+            logger.debug(f"Initialized selection mask for {self._pulsar.toas.ntoas} mock TOAs")
 
             # Emit Qt signals
             self.modelChanged.emit()
@@ -200,88 +219,17 @@ class PulsarModel(QObject):
             return {}
 
         try:
-            # Check if we're using mock data
-            if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                # For mock data, use cached residuals for initial load
-                # Only recompute if residuals don't exist or TOA count changed
-                if self._residuals is None or len(
-                    self._residuals.time_resids.to("us").value
-                ) != len(self._toas):
-                    # Recompute residuals for mock data when needed
-                    try:
-                        self._residuals = Residuals(self._toas, self._model)
-                    except AttributeError:
-                        # MockModel doesn't have components, use existing residuals if available
-                        logger.warning(
-                            "MockModel incompatible with Residuals, using existing residuals"
-                        )
-                        if self._residuals is not None:
-                            # Use existing residuals
-                            mjd = self._toas.get_mjds().value
-                            res_us = self._residuals.time_resids.to("us").value
-                            err_us = self._toas.get_errors().to("us").value
-                            rms_us = float(np.sqrt(np.mean(res_us**2)))
-                            n = len(mjd)
-                            payload = {
-                                "mjd": mjd,
-                                "res": res_us,
-                                "err": err_us,
-                                "rms_us": rms_us,
-                                "n": n,
-                            }
-                            self.residualsChanged.emit(payload)
-                            return payload
-                        else:
-                            # No existing residuals, create dummy ones
-                            logger.warning(
-                                "No existing residuals available, creating dummy residuals"
-                            )
-                            mjd = self._toas.get_mjds().value
-                            res_us = np.zeros_like(mjd)
-                            err_us = self._toas.get_errors().to("us").value
-                            rms_us = 0.0
-                            n = len(mjd)
-                            payload = {
-                                "mjd": mjd,
-                                "res": res_us,
-                                "err": err_us,
-                                "rms_us": rms_us,
-                                "n": n,
-                            }
-                            self.residualsChanged.emit(payload)
-                            return payload
+            # Use the backend's residuals computation
+            residuals_data = self._pulsar.get_residuals_data()
 
-                # Use cached residuals for mock data
-                mjd = self._toas.get_mjds().value
-                res_us = self._residuals.time_resids.to("us").value
-                err_us = self._toas.get_errors().to("us").value
+            # Emit the residuals changed signal
+            self.residualsChanged.emit(residuals_data)
 
-                # Compute RMS
-                rms_us = float(np.sqrt(np.mean(res_us**2)))
-                n = len(mjd)
+            logger.info(
+                f"Computed residuals: {residuals_data['n']} points, RMS = {residuals_data['rms_us']:.2f} μs"
+            )
 
-                payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
-            else:
-                # For real PINT data, compute residuals
-                self._residuals = Residuals(self._toas, self._model)
-
-                # Extract data as plain numpy arrays
-                mjd = self._toas.get_mjds().value  # Convert to plain numpy array
-                res_us = self._residuals.time_resids.to("us").value  # Convert to microseconds
-                err_us = self._toas.get_errors().to("us").value  # Convert to microseconds
-
-                # Compute RMS
-                rms_us = float(np.sqrt(np.mean(res_us**2)))
-                n = len(mjd)
-
-                payload = {"mjd": mjd, "res": res_us, "err": err_us, "rms_us": rms_us, "n": n}
-
-            logger.info(f"Computed residuals: {n} points, RMS = {rms_us:.2f} μs")
-
-            # Emit Qt signal
-            self.residualsChanged.emit(payload)
-
-            return payload
+            return residuals_data
 
         except Exception as e:
             logger.error(f"Failed to compute residuals: {e}", exc_info=True)
@@ -289,34 +237,40 @@ class PulsarModel(QObject):
 
     def clear(self) -> None:
         """Clear loaded data."""
-        self._model = None
-        self._toas = None
-        self._residuals = None
+        self._pulsar = None
         self._par_path = None
         self._tim_path = None
         self._selected_mask = None
 
     def hash_model_params(self) -> str:
         """Compute hash of model parameters."""
-        if not self._model:
+        if not self._pulsar or not self._pulsar.model:
             return ""
 
         try:
             # Get model parameters as string and hash
-            model_str = str(self._model.params)
+            if hasattr(self._pulsar.model, "params"):
+                model_str = str(self._pulsar.model.params)
+            else:
+                # Fallback to string representation of model
+                model_str = str(self._pulsar.model)
             return hashlib.md5(model_str.encode()).hexdigest()[:8]
         except Exception:
             return ""
 
     def hash_toas(self) -> str:
         """Compute hash of TOAs."""
-        if not self._toas:
+        if not self._pulsar or not self._pulsar.toas:
             return ""
 
         try:
             # Hash based on MJDs and errors
-            mjd_str = str(self._toas.get_mjds().value)
-            err_str = str(self._toas.get_errors().value)
+            mjds = self._pulsar.toas.get_mjds()
+            errors = self._pulsar.toas.get_errors()
+
+            # Handle both plain arrays and astropy quantities
+            mjd_str = str(mjds.value if hasattr(mjds, "value") else mjds)
+            err_str = str(errors.value if hasattr(errors, "value") else errors)
             combined = mjd_str + err_str
             return hashlib.md5(combined.encode()).hexdigest()[:8]
         except Exception:
@@ -324,11 +278,12 @@ class PulsarModel(QObject):
 
     def hash_residuals(self) -> str:
         """Compute hash of residuals."""
-        if not self._residuals:
+        if not self._pulsar or not self._pulsar.residuals:
             return ""
 
         try:
-            res_str = str(self._residuals.time_resids.value)
+            residuals = self._pulsar.residuals.time_resids
+            res_str = str(residuals.value if hasattr(residuals, "value") else residuals)
             return hashlib.md5(res_str.encode()).hexdigest()[:8]
         except Exception:
             return ""
@@ -340,15 +295,15 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask"):
             self._selected_mask = np.array([], dtype=bool)
         if self._selected_mask is None and self.is_loaded:
-            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+            self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
         return self._selected_mask if self._selected_mask is not None else np.array([], dtype=bool)
 
     @property
     def selected_toas(self) -> Any:
-        """PINT TOAs object for selected TOAs."""
+        """TOAs object for selected TOAs."""
         if not self.is_loaded or not hasattr(self, "_selected_mask") or self._selected_mask is None:
             return None
-        return self._toas[self._selected_mask] if np.any(self._selected_mask) else None
+        return self._pulsar.toas[self._selected_mask] if np.any(self._selected_mask) else None
 
     def set_selection(self, mask: np.ndarray) -> None:
         """Set the selection mask for TOAs."""
@@ -356,9 +311,9 @@ class PulsarModel(QObject):
             logger.warning("No TOAs loaded, cannot set selection")
             return
 
-        if len(mask) != len(self._toas):
+        if len(mask) != self._pulsar.toas.ntoas:
             logger.error(
-                f"Selection mask length {len(mask)} does not match TOAs length {len(self._toas)}"
+                f"Selection mask length {len(mask)} does not match TOAs length {self._pulsar.toas.ntoas}"
             )
             return
 
@@ -372,13 +327,13 @@ class PulsarModel(QObject):
             logger.warning("No TOAs loaded, cannot toggle selection")
             return
 
-        if index < 0 or index >= len(self._toas):
-            logger.error(f"TOA index {index} out of range [0, {len(self._toas)-1}]")
+        if index < 0 or index >= self._pulsar.toas.ntoas:
+            logger.error(f"TOA index {index} out of range [0, {self._pulsar.toas.ntoas-1}]")
             return
 
         # Ensure selection mask is initialized
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
-            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+            self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
         self._selected_mask[index] = not self._selected_mask[index]
         # Emit Qt signal
@@ -400,11 +355,11 @@ class PulsarModel(QObject):
 
         # Ensure selection mask is initialized
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
-            self._selected_mask = np.zeros(len(self._toas), dtype=bool)
+            self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
         # Get current plot data
-        mjd = self._toas.get_mjds().value
-        res_us = self._residuals.time_resids.to("us").value
+        mjd = self._pulsar.toas.get_mjds().value
+        res_us = self._pulsar.residuals.time_resids.value
 
         # Find TOAs within the area
         in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)
@@ -433,7 +388,7 @@ class PulsarModel(QObject):
             remaining_mask = ~self._selected_mask
 
             # Update TOAs to only include remaining ones
-            self._toas = self._toas[remaining_mask]
+            self._pulsar.toas = self._pulsar.toas[remaining_mask]
 
             # Clear selection
             self._selected_mask = None
@@ -465,21 +420,23 @@ class PulsarModel(QObject):
             logger.warning("No TOAs loaded, cannot delete")
             return
 
-        if index < 0 or index >= len(self._toas):
-            logger.warning(f"Invalid TOA index {index}, must be between 0 and {len(self._toas)-1}")
+        if index < 0 or index >= self._pulsar.toas.ntoas:
+            logger.warning(
+                f"Invalid TOA index {index}, must be between 0 and {self._pulsar.toas.ntoas-1}"
+            )
             return
 
         try:
             # Create mask to keep all TOAs except the one at index
-            keep_mask = np.ones(len(self._toas), dtype=bool)
+            keep_mask = np.ones(self._pulsar.toas.ntoas, dtype=bool)
             keep_mask[index] = False
 
             # For mock data, update residuals BEFORE updating TOAs to avoid length mismatch
             if self._par_path == "MOCK_PAR" and self._tim_path == "MOCK_TIM":
-                if self._residuals is not None:
+                if self._pulsar.residuals is not None:
                     # Remove the deleted TOA from residuals by creating a mask
-                    residuals_length = len(self._residuals.time_resids.to("us").value)
-                    toas_length = len(self._toas)
+                    residuals_length = len(self._pulsar.residuals.time_resids.value)
+                    toas_length = self._pulsar.toas.ntoas
                     logger.debug(
                         f"Residuals length: {residuals_length}, TOAs length: {toas_length}"
                     )
@@ -489,13 +446,11 @@ class PulsarModel(QObject):
                         from pylk.core.mocks.data_generator import MockResiduals
 
                         # Get residuals in microseconds, filter, then convert back to seconds for MockResiduals
-                        filtered_residuals_us = self._residuals.time_resids.to("us").value[
-                            keep_mask
-                        ]
+                        filtered_residuals_us = self._pulsar.residuals.time_resids.value[keep_mask]
                         filtered_residuals_s = (
                             filtered_residuals_us / 1e6
                         )  # Convert back to seconds
-                        self._residuals = MockResiduals(filtered_residuals_s)
+                        self._pulsar.residuals = MockResiduals(filtered_residuals_s)
                         logger.debug(
                             f"Updated mock residuals: removed TOA at index {index}, converted us->s"
                         )
@@ -505,7 +460,7 @@ class PulsarModel(QObject):
                         )
 
             # Update TOAs to only include remaining ones
-            self._toas = self._toas[keep_mask]
+            self._pulsar.toas = self._pulsar.toas[keep_mask]
 
             # Clear selection if it exists
             if hasattr(self, "_selected_mask") and self._selected_mask is not None:
