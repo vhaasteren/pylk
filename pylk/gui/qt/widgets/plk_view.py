@@ -183,16 +183,21 @@ class PlkView(QWidget):
             res_data = self._model.residuals.time_resids
             err_data = self._model.toas.get_errors()
 
-            # Convert to plain arrays, handling both PINT and Mock objects
+            # Convert to plain arrays with proper units handling
+            # Extract MJDs (always in days)
             mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-            res_us = res_data.value if hasattr(res_data, "value") else res_data
-            err_us = err_data.value if hasattr(err_data, "value") else err_data
 
-            # For PINT objects, convert to microseconds if needed
-            if hasattr(res_data, "unit") and str(res_data.unit) != "us":
-                res_us = res_us * 1e6  # Convert from seconds to microseconds
-            if hasattr(err_data, "unit") and str(err_data.unit) != "us":
-                err_us = err_us * 1e6  # Convert from seconds to microseconds
+            # Convert residuals to microseconds BEFORE extracting value
+            if hasattr(res_data, "to"):
+                res_us = res_data.to("us").value  # Convert to microseconds then extract
+            else:
+                res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+            # Convert errors to microseconds BEFORE extracting value
+            if hasattr(err_data, "to"):
+                err_us = err_data.to("us").value  # Convert to microseconds then extract
+            else:
+                err_us = err_data.value if hasattr(err_data, "value") else err_data
 
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
@@ -748,11 +753,12 @@ Mouse Controls:
                 res_data = self._model.residuals.time_resids
 
                 mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-                res_us = res_data.value if hasattr(res_data, "value") else res_data
 
-                # For PINT objects, convert to microseconds if needed
-                if hasattr(res_data, "unit") and str(res_data.unit) != "us":
-                    res_us = res_us * 1e6  # Convert from seconds to microseconds
+                # Convert residuals to microseconds BEFORE extracting value
+                if hasattr(res_data, "to"):
+                    res_us = res_data.to("us").value  # Convert to microseconds then extract
+                else:
+                    res_us = res_data.value if hasattr(res_data, "value") else res_data
 
                 logger.debug(
                     f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
@@ -769,9 +775,12 @@ Mouse Controls:
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
 
-            # Calculate normalized distance
-            dist = ((mjd - x) / (xlim[1] - xlim[0])) ** 2 + (
-                (res_us - y) / (ylim[1] - ylim[0])
+            # Calculate normalized distance - ensure all values are plain arrays
+            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
+            res_vals = res_us.value if hasattr(res_us, "value") else res_us
+
+            dist = ((mjd_vals - x) / (xlim[1] - xlim[0])) ** 2 + (
+                (res_vals - y) / (ylim[1] - ylim[0])
             ) ** 2
             min_idx = np.argmin(dist)
 

@@ -375,18 +375,17 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
-        # Get current plot data - handle both PINT and Mock backends with proper unit conversion
+        # Get current plot data - handle both Astropy quantities and plain arrays
         mjd_data = self._pulsar.toas.get_mjds()
         res_data = self._pulsar.residuals.time_resids
 
+        # Extract MJDs (always in days)
         mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
 
-        # Handle residuals with proper unit conversion
+        # Convert residuals to microseconds BEFORE extracting value
         if hasattr(res_data, "to"):
-            # Astropy Quantity - convert to microseconds
-            res_us = res_data.to("us").value
+            res_us = res_data.to("us").value  # Convert to microseconds then extract
         else:
-            # Plain array (MockPulsar) - already in microseconds
             res_us = res_data.value if hasattr(res_data, "value") else res_data
 
         # Find TOAs within the area
