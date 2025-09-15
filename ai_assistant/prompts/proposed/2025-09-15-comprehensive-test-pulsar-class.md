@@ -564,11 +564,32 @@ src-pint/tests/               # PINT test patterns and data
 
 **PAUSE: Milestone complete. Run `make fast` to verify, then continue.**
 
-### Milestone 4: Test Infrastructure (2-3 days)
-- Create comprehensive test suite
-- Add integration tests for both backends
-- Update existing test infrastructure
-- Add performance benchmarks
+### Milestone 4: Comprehensive Units Testing (4-5 days)
+- Add exhaustive unit tests for ALL functions that return physical quantities
+- Verify presence of Astropy units for all physical quantities
+- Test time-based quantities (TOAs, residuals, parameter values) for time units
+- Ensure all PINT calls return quantities with proper units
+- Validate all Pylk plotting functions receive quantities with units
+- Test units propagation through entire data flow pipeline
+
+**Critical Requirements:**
+- Every function returning physical quantities MUST have units
+- Time-based quantities MUST have time units (microseconds, seconds, days, etc.)
+- All parameter values MUST have appropriate units
+- All TOA-related data MUST have time units
+- All residual data MUST have time units
+- All plotting functions MUST receive quantities with units
+- Test both MockPulsar and PintPulsar for units consistency
+
+**Test Coverage:**
+- `BasePulsar` abstract methods and properties
+- `PintPulsar` all methods and properties
+- `MockPulsar` all methods and properties
+- `PulsarModel` integration methods
+- All GUI plotting functions
+- All PINT integration points
+- All parameter access methods
+- All residual calculation methods
 
 **PAUSE: Milestone complete. Run `make fast` to verify, then continue.**
 
@@ -603,6 +624,22 @@ src-pint/tests/               # PINT test patterns and data
 - [ ] Documentation complete for all public methods
 - [ ] Type hints complete and accurate
 - [ ] No PINT imports in `MockPulsar` class
+
+### Units Testing Requirements:
+- [ ] ALL functions returning physical quantities have Astropy units
+- [ ] ALL time-based quantities have time units (microseconds, seconds, days, etc.)
+- [ ] ALL parameter values have appropriate units
+- [ ] ALL TOA-related data has time units
+- [ ] ALL residual data has time units
+- [ ] ALL plotting functions receive quantities with units
+- [ ] Units propagation tested through entire data flow pipeline
+- [ ] Both MockPulsar and PintPulsar have consistent units handling
+- [ ] Comprehensive units tests for all BasePulsar methods
+- [ ] Comprehensive units tests for all PintPulsar methods
+- [ ] Comprehensive units tests for all MockPulsar methods
+- [ ] Comprehensive units tests for all PulsarModel integration methods
+- [ ] Comprehensive units tests for all GUI plotting functions
+- [ ] Comprehensive units tests for all PINT integration points
 
 ### Integration Requirements:
 - [ ] Seamless integration with existing test suite
