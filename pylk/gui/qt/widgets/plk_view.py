@@ -178,15 +178,21 @@ class PlkView(QWidget):
 
         try:
             # Extract data from the model's residuals and TOAs
-            # All data should now be Astropy quantities with units
+            # Handle both PINT and Mock backends
             mjd_data = self._model.toas.get_mjds()
             res_data = self._model.residuals.time_resids
             err_data = self._model.toas.get_errors()
 
-            # Convert to plain arrays for plotting - all should be Astropy quantities
-            mjd = mjd_data.value  # MJDs in days
-            res_us = res_data.to("us").value  # Residuals in microseconds
-            err_us = err_data.to("us").value  # Errors in microseconds
+            # Convert to plain arrays, handling both PINT and Mock objects
+            mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+            res_us = res_data.value if hasattr(res_data, "value") else res_data
+            err_us = err_data.value if hasattr(err_data, "value") else err_data
+
+            # For PINT objects, convert to microseconds if needed
+            if hasattr(res_data, "unit") and str(res_data.unit) != "us":
+                res_us = res_us * 1e6  # Convert from seconds to microseconds
+            if hasattr(err_data, "unit") and str(err_data.unit) != "us":
+                err_us = err_us * 1e6  # Convert from seconds to microseconds
 
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
@@ -737,12 +743,16 @@ Mouse Controls:
                     f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
-                # Fallback to model data - all should be Astropy quantities
+                # Fallback to model data - handle both PINT and Mock backends
                 mjd_data = self._model.toas.get_mjds()
                 res_data = self._model.residuals.time_resids
 
-                mjd = mjd_data.value  # MJDs in days
-                res_us = res_data.to("us").value  # Residuals in microseconds
+                mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
+                res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+                # For PINT objects, convert to microseconds if needed
+                if hasattr(res_data, "unit") and str(res_data.unit) != "us":
+                    res_us = res_us * 1e6  # Convert from seconds to microseconds
 
                 logger.debug(
                     f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
@@ -759,12 +769,9 @@ Mouse Controls:
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
 
-            # Calculate normalized distance - ensure all values are plain arrays
-            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
-            res_vals = res_us.value if hasattr(res_us, "value") else res_us
-
-            dist = ((mjd_vals - x) / (xlim[1] - xlim[0])) ** 2 + (
-                (res_vals - y) / (ylim[1] - ylim[0])
+            # Calculate normalized distance
+            dist = ((mjd - x) / (xlim[1] - xlim[0])) ** 2 + (
+                (res_us - y) / (ylim[1] - ylim[0])
             ) ** 2
             min_idx = np.argmin(dist)
 
