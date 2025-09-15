@@ -186,28 +186,34 @@ class BasePulsar(ABC):
         else:
             raise AttributeError(f"Parameter '{param_name}' not found in model")
 
-    def get_free_parameters(self) -> List[str]:
+    def get_free_parameters(self) -> Dict[str, Any]:
         """
-        Get list of free parameters in the model.
+        Get dictionary of free parameters with their values.
 
         Returns:
-            List of free parameter names
+            Dictionary mapping parameter names to their values
         """
         if hasattr(self.model, "free_params"):
-            return list(self.model.free_params)
-        return []
+            params = {}
+            for param_name in self.model.free_params:
+                if hasattr(self.model, param_name):
+                    param = getattr(self.model, param_name)
+                    if hasattr(param, "value"):
+                        params[param_name] = param.value
+                    else:
+                        params[param_name] = param
+            return params
+        return {}
 
-    def set_free_parameters(self, params: List[str]) -> None:
+    def set_free_parameters(self, params: Dict[str, Any]) -> None:
         """
         Set free parameters in the model.
 
         Args:
-            params: List of parameter names to set as free
+            params: Dictionary mapping parameter names to their values
         """
-        if hasattr(self.model, "free_params"):
-            self.model.free_params = params
-        else:
-            raise AttributeError("Model does not support free_params")
+        for param_name, value in params.items():
+            self.set_parameter_value(param_name, value)
 
     def get_residuals_data(self) -> Dict[str, Any]:
         """

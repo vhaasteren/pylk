@@ -56,7 +56,9 @@ class MockTimingModel:
     def __getitem__(self, name: str) -> Any:
         """Get parameter by name using subscripting"""
         if name in self._params:
-            return self._params[name]
+            return self._params[
+                name
+            ].value  # Return the value (Quantity) instead of the parameter object
         raise KeyError(f"Parameter '{name}' not found")
 
     @property
@@ -73,7 +75,6 @@ class MockTimingModel:
     def params(self) -> List[str]:
         """Get all parameter names"""
         return list(self._params.keys())
-
 
     @property
     def components(self) -> Dict[str, Any]:
@@ -113,14 +114,29 @@ class MockParameter:
     """Mock parameter that mimics PINT parameter interface"""
 
     def __init__(self, value: float, units: u.Unit, description: str = ""):
-        self.value = value
+        self._value = value * units  # Store as Quantity
         self.units = units
         self.description = description
         self.frozen = False
         self.quantity = value * units
 
+    @property
+    def value(self):
+        """Return the parameter value as a Quantity with units."""
+        return self._value
+
+    @value.setter
+    def value(self, new_value):
+        """Set the parameter value, preserving units if it's a Quantity."""
+        if hasattr(new_value, "unit"):
+            # If it's already a Quantity, use it directly
+            self._value = new_value
+        else:
+            # If it's a plain number, assume it's in the same units
+            self._value = new_value * self.units
+
     def __str__(self) -> str:
-        return f"{self.value} {self.units}"
+        return f"{self._value.value} {self._value.unit}"
 
 
 class MockTOAs:
@@ -196,23 +212,23 @@ class MockTOAs:
         """Create new MockTOAs with filtered data (for TOA deletion)"""
         if not isinstance(mask, np.ndarray):
             raise TypeError(f"Mask must be numpy array, got {type(mask)}")
-        
+
         if len(mask) != self.n_toas:
             raise ValueError(f"Mask length {len(mask)} does not match TOAs length {self.n_toas}")
-        
+
         if not np.any(mask):
             raise ValueError("Cannot create MockTOAs with no TOAs - mask is all False")
-        
+
         try:
             # Create new instance with filtered data
             filtered_toas = MockTOAs(n_toas=np.sum(mask), complexity=self.complexity)
-            
+
             # Copy filtered data
             filtered_toas._mjds = self._mjds[mask]
             filtered_toas._errors = self._errors[mask]
             filtered_toas._freqs = self._freqs[mask]
             filtered_toas._obs = self._obs[mask]
-            
+
             # Update table
             filtered_toas.table = {
                 "index": np.arange(filtered_toas.n_toas),
@@ -221,9 +237,9 @@ class MockTOAs:
                 "error": filtered_toas._errors,
                 "obs": filtered_toas._obs,
             }
-            
+
             return filtered_toas
-            
+
         except Exception as e:
             raise RuntimeError(f"Failed to filter MockTOAs: {e}") from e
 
@@ -259,11 +275,15 @@ class MockFitter:
 
     def fit_toas(self, maxiter: int = 10) -> None:
         """Mock fitting"""
-        # Simulate some parameter changes
+        # Simulate some parameter changes with proper units
         if "F0" in self.model.params:
-            self.model.F0.value += np.random.normal(0, 1e-6)
+            # Add a small change in Hz
+            change = np.random.normal(0, 1e-6) * u.Hz
+            self.model.F0.value = self.model.F0.value + change
         if "F1" in self.model.params:
-            self.model.F1.value += np.random.normal(0, 1e-18)
+            # Add a small change in Hz/s
+            change = np.random.normal(0, 1e-18) * u.Hz / u.s
+            self.model.F1.value = self.model.F1.value + change
 
         # Update residuals
         self.resids = MockResiduals(self.toas, self.model)
@@ -434,6 +454,21 @@ class MockPulsar(BasePulsar):
         """Create mock fitter"""
         self._mock_fitter = MockFitter(self._mock_toas, self._mock_model)
         return self._mock_fitter
+
+    def delete_toa(self, index: int) -> None:
+        """Delete a TOA by index"""
+        if index < 0 or index >= self._mock_toas.n_toas:
+            raise IndexError(f"TOA index {index} out of range")
+
+        # Create a mask to exclude the TOA at the given index
+        mask = np.ones(self._mock_toas.n_toas, dtype=bool)
+        mask[index] = False
+
+        # Filter TOAs
+        self._mock_toas = self._mock_toas.filter_toas(mask)
+
+        # Update residuals to match the new TOAs
+        self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
 
     def get_mock_info(self) -> Dict[str, Any]:
         """Get information about the mock pulsar"""
