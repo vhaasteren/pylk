@@ -72,15 +72,33 @@ class PulsarModel(QObject):
         """The loaded timing model."""
         return self._pulsar.model if self._pulsar else None
 
+    @model.setter
+    def model(self, value: Any) -> None:
+        """Set the timing model."""
+        if self._pulsar:
+            self._pulsar.model = value
+
     @property
     def toas(self) -> Any:
         """The loaded TOAs."""
         return self._pulsar.toas if self._pulsar else None
 
+    @toas.setter
+    def toas(self, value: Any) -> None:
+        """Set the TOAs."""
+        if self._pulsar:
+            self._pulsar.toas = value
+
     @property
     def residuals(self) -> Any:
         """The pre-fit residuals."""
         return self._pulsar.residuals if self._pulsar else None
+
+    @residuals.setter
+    def residuals(self, value: Any) -> None:
+        """Set the residuals."""
+        if self._pulsar:
+            self._pulsar.residuals = value
 
     @property
     def par_path(self) -> str | None:
@@ -357,16 +375,19 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
-        # Get current plot data - handle both PINT and Mock backends
+        # Get current plot data - handle both PINT and Mock backends with proper unit conversion
         mjd_data = self._pulsar.toas.get_mjds()
         res_data = self._pulsar.residuals.time_resids
 
         mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-        res_us = res_data.value if hasattr(res_data, "value") else res_data
 
-        # For PINT objects, convert to microseconds if needed
-        if hasattr(res_data, "unit") and str(res_data.unit) != "us":
-            res_us = res_us * 1e6  # Convert from seconds to microseconds
+        # Handle residuals with proper unit conversion
+        if hasattr(res_data, "to"):
+            # Astropy Quantity - convert to microseconds
+            res_us = res_data.to("us").value
+        else:
+            # Plain array (MockPulsar) - already in microseconds
+            res_us = res_data.value if hasattr(res_data, "value") else res_data
 
         # Find TOAs within the area
         in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)

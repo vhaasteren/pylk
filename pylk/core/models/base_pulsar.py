@@ -27,10 +27,22 @@ class BasePulsar(ABC):
         """Direct access to timing model object (e.g., PINT TimingModel)"""
         pass
 
+    @model.setter
+    @abstractmethod
+    def model(self, value: Any) -> None:
+        """Set timing model object"""
+        pass
+
     @property
     @abstractmethod
     def toas(self) -> Any:
         """Direct access to TOAs object (e.g., PINT TOAs)"""
+        pass
+
+    @toas.setter
+    @abstractmethod
+    def toas(self, value: Any) -> None:
+        """Set TOAs object"""
         pass
 
     @property
@@ -39,10 +51,22 @@ class BasePulsar(ABC):
         """Direct access to fitter object (e.g., PINT Fitter)"""
         pass
 
+    @fitter.setter
+    @abstractmethod
+    def fitter(self, value: Any) -> None:
+        """Set fitter object"""
+        pass
+
     @property
     @abstractmethod
     def residuals(self) -> Any:
         """Direct access to residuals object (e.g., PINT Residuals)"""
+        pass
+
+    @residuals.setter
+    @abstractmethod
+    def residuals(self, value: Any) -> None:
+        """Set residuals object"""
         pass
 
     @abstractmethod

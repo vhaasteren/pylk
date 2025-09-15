@@ -61,15 +61,30 @@ class PintPulsar(BasePulsar):
         """Direct access to PINT TimingModel object"""
         return self._model
 
+    @model.setter
+    def model(self, value: Any) -> None:
+        """Set PINT TimingModel object"""
+        self._model = value
+
     @property
     def toas(self) -> Any:
         """Direct access to PINT TOAs object"""
         return self._toas
 
+    @toas.setter
+    def toas(self, value: Any) -> None:
+        """Set PINT TOAs object"""
+        self._toas = value
+
     @property
     def fitter(self) -> Any:
         """Direct access to PINT Fitter object"""
         return self._fitter
+
+    @fitter.setter
+    def fitter(self, value: Any) -> None:
+        """Set PINT Fitter object"""
+        self._fitter = value
 
     @property
     def residuals(self) -> Any:
@@ -81,6 +96,12 @@ class PintPulsar(BasePulsar):
             from pint.residuals import Residuals
 
             return Residuals(self._toas, self._model)
+
+    @residuals.setter
+    def residuals(self, value: Any) -> None:
+        """Set PINT Residuals object"""
+        if self._fitter is not None:
+            self._fitter.resids = value
 
     def load_from_strings(self, par_content: str, tim_content: str) -> None:
         """Load model and TOAs from string content (PINT pattern)"""

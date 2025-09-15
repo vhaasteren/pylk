@@ -178,21 +178,29 @@ class PlkView(QWidget):
 
         try:
             # Extract data from the model's residuals and TOAs
-            # Handle both PINT and Mock backends
+            # Handle both PINT and Mock backends with proper unit conversion
             mjd_data = self._model.toas.get_mjds()
             res_data = self._model.residuals.time_resids
             err_data = self._model.toas.get_errors()
 
-            # Convert to plain arrays, handling both PINT and Mock objects
+            # Convert to plain arrays with proper unit handling
             mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-            res_us = res_data.value if hasattr(res_data, "value") else res_data
-            err_us = err_data.value if hasattr(err_data, "value") else err_data
 
-            # For PINT objects, convert to microseconds if needed
-            if hasattr(res_data, "unit") and str(res_data.unit) != "us":
-                res_us = res_us * 1e6  # Convert from seconds to microseconds
-            if hasattr(err_data, "unit") and str(err_data.unit) != "us":
-                err_us = err_us * 1e6  # Convert from seconds to microseconds
+            # Handle residuals with proper unit conversion
+            if hasattr(res_data, "to"):
+                # Astropy Quantity - convert to microseconds
+                res_us = res_data.to("us").value
+            else:
+                # Plain array (MockPulsar) - already in microseconds
+                res_us = res_data.value if hasattr(res_data, "value") else res_data
+
+            # Handle errors with proper unit conversion
+            if hasattr(err_data, "to"):
+                # Astropy Quantity - convert to microseconds
+                err_us = err_data.to("us").value
+            else:
+                # Plain array (MockPulsar) - already in microseconds
+                err_us = err_data.value if hasattr(err_data, "value") else err_data
 
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
@@ -743,16 +751,19 @@ Mouse Controls:
                     f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
-                # Fallback to model data - handle both PINT and Mock backends
+                # Fallback to model data - handle both PINT and Mock backends with proper unit conversion
                 mjd_data = self._model.toas.get_mjds()
                 res_data = self._model.residuals.time_resids
 
                 mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-                res_us = res_data.value if hasattr(res_data, "value") else res_data
 
-                # For PINT objects, convert to microseconds if needed
-                if hasattr(res_data, "unit") and str(res_data.unit) != "us":
-                    res_us = res_us * 1e6  # Convert from seconds to microseconds
+                # Handle residuals with proper unit conversion
+                if hasattr(res_data, "to"):
+                    # Astropy Quantity - convert to microseconds
+                    res_us = res_data.to("us").value
+                else:
+                    # Plain array (MockPulsar) - already in microseconds
+                    res_us = res_data.value if hasattr(res_data, "value") else res_data
 
                 logger.debug(
                     f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
