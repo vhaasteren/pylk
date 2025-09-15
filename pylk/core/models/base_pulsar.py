@@ -215,6 +215,7 @@ class BasePulsar(ABC):
 
         Returns:
             Dictionary with residuals data in format expected by PulsarModel
+            All arrays are returned as Astropy quantities with units preserved
         """
         if not hasattr(self, "residuals") or self.residuals is None:
             return {}
@@ -222,26 +223,21 @@ class BasePulsar(ABC):
         resids = self.residuals
         data = {}
 
-        # Get TOA data
+        # Get TOA data - preserve units
         if hasattr(self, "toas") and self.toas is not None:
             mjds = self.toas.get_mjds()
             errors = self.toas.get_errors()
 
-            # Handle both plain arrays and astropy quantities
-            mjd_values = mjds.value if hasattr(mjds, "value") else mjds
-            error_values = errors.value if hasattr(errors, "value") else errors
+            # Always return as Astropy quantities with units
+            data["mjd"] = mjds  # Keep as Quantity with units
+            data["err"] = errors  # Keep as Quantity with units
+            data["n"] = len(mjds)
 
-            data["mjd"] = mjd_values
-            data["err"] = error_values
-            data["n"] = len(mjd_values)
-
-        # Get residuals data
+        # Get residuals data - preserve units
         if hasattr(resids, "time_resids"):
             res_values = resids.time_resids
-            # Handle both plain arrays and astropy quantities
-            if hasattr(res_values, "value"):
-                res_values = res_values.value
-            data["res"] = res_values
+            # Always return as Astropy quantities with units
+            data["res"] = res_values  # Keep as Quantity with units
 
         # Statistical measures
         if hasattr(resids, "chi2"):
@@ -251,25 +247,20 @@ class BasePulsar(ABC):
         if hasattr(resids, "dof"):
             data["dof"] = resids.dof
 
-        # Calculate RMS in microseconds
+        # Calculate RMS in microseconds - handle units properly
         if "res" in data:
             import numpy as np
 
-            res_array = np.array(data["res"])  # Ensure it's a numpy array
+            res_quantity = data["res"]
 
-            # Check if residuals are already in microseconds (from MockPulsar)
-            # or need conversion from seconds (from PINT)
-            if hasattr(resids, "time_resids") and hasattr(resids.time_resids, "unit"):
-                # If it has units, check if it's already in microseconds
-                if str(resids.time_resids.unit) == "us":
-                    res_us = res_array  # Already in microseconds
-                else:
-                    res_us = res_array * 1e6  # Convert to microseconds
+            # Convert to microseconds for RMS calculation
+            if hasattr(res_quantity, "to"):
+                # Astropy Quantity - convert to microseconds
+                res_us = res_quantity.to("us")
+                data["rms_us"] = float(np.sqrt(np.mean(res_us.value**2)))
             else:
-                # Assume PINT residuals are in seconds, convert to microseconds
-                res_us = res_array * 1e6
-
-            data["rms_us"] = float(np.sqrt(np.mean(res_us**2)))
+                # Plain array (MockPulsar) - assume already in microseconds
+                data["rms_us"] = float(np.sqrt(np.mean(res_quantity**2)))
         else:
             data["rms_us"] = 0.0
 

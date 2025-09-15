@@ -141,8 +141,8 @@ class MockTOAs:
         mjd_start = 56000.0
         mjd_end = 59000.0
 
-        # Generate random MJDs
-        self._mjds = np.random.uniform(mjd_start, mjd_end, self.n_toas)
+        # Generate random MJDs with units
+        self._mjds = np.random.uniform(mjd_start, mjd_end, self.n_toas) * u.d
         self._mjds = np.sort(self._mjds)
 
         # Generate frequencies
@@ -174,12 +174,12 @@ class MockTOAs:
         self.planets = True
         self.clock_corr_info = {"bipm_version": "BIPM2017"}
 
-    def get_mjds(self) -> np.ndarray:
-        """Get MJDs"""
+    def get_mjds(self) -> u.Quantity:
+        """Get MJDs as Astropy Quantity with units"""
         return self._mjds
 
-    def get_errors(self) -> np.ndarray:
-        """Get TOA errors"""
+    def get_errors(self) -> u.Quantity:
+        """Get TOA errors as Astropy Quantity with units"""
         return self._errors
 
     @property

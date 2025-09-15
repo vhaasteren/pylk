@@ -178,29 +178,15 @@ class PlkView(QWidget):
 
         try:
             # Extract data from the model's residuals and TOAs
-            # Handle both PINT and Mock backends with proper unit conversion
+            # All data should now be Astropy quantities with units
             mjd_data = self._model.toas.get_mjds()
             res_data = self._model.residuals.time_resids
             err_data = self._model.toas.get_errors()
 
-            # Convert to plain arrays with proper unit handling
-            mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-
-            # Handle residuals with proper unit conversion
-            if hasattr(res_data, "to"):
-                # Astropy Quantity - convert to microseconds
-                res_us = res_data.to("us").value
-            else:
-                # Plain array (MockPulsar) - already in microseconds
-                res_us = res_data.value if hasattr(res_data, "value") else res_data
-
-            # Handle errors with proper unit conversion
-            if hasattr(err_data, "to"):
-                # Astropy Quantity - convert to microseconds
-                err_us = err_data.to("us").value
-            else:
-                # Plain array (MockPulsar) - already in microseconds
-                err_us = err_data.value if hasattr(err_data, "value") else err_data
+            # Convert to plain arrays for plotting - all should be Astropy quantities
+            mjd = mjd_data.value  # MJDs in days
+            res_us = res_data.to("us").value  # Residuals in microseconds
+            err_us = err_data.to("us").value  # Errors in microseconds
 
             rms_us = float(np.sqrt(np.mean(res_us**2)))
             n = len(mjd)
@@ -751,19 +737,12 @@ Mouse Controls:
                     f"_coord_to_point - using fresh residuals data lengths: mjd={len(mjd)}, res={len(res_us)}"
                 )
             else:
-                # Fallback to model data - handle both PINT and Mock backends with proper unit conversion
+                # Fallback to model data - all should be Astropy quantities
                 mjd_data = self._model.toas.get_mjds()
                 res_data = self._model.residuals.time_resids
 
-                mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-
-                # Handle residuals with proper unit conversion
-                if hasattr(res_data, "to"):
-                    # Astropy Quantity - convert to microseconds
-                    res_us = res_data.to("us").value
-                else:
-                    # Plain array (MockPulsar) - already in microseconds
-                    res_us = res_data.value if hasattr(res_data, "value") else res_data
+                mjd = mjd_data.value  # MJDs in days
+                res_us = res_data.to("us").value  # Residuals in microseconds
 
                 logger.debug(
                     f"_coord_to_point - using model data lengths: mjd={len(mjd)}, res={len(res_us)}"
@@ -780,9 +759,12 @@ Mouse Controls:
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
 
-            # Calculate normalized distance
-            dist = ((mjd - x) / (xlim[1] - xlim[0])) ** 2 + (
-                (res_us - y) / (ylim[1] - ylim[0])
+            # Calculate normalized distance - ensure all values are plain arrays
+            mjd_vals = mjd.value if hasattr(mjd, "value") else mjd
+            res_vals = res_us.value if hasattr(res_us, "value") else res_us
+
+            dist = ((mjd_vals - x) / (xlim[1] - xlim[0])) ** 2 + (
+                (res_vals - y) / (ylim[1] - ylim[0])
             ) ** 2
             min_idx = np.argmin(dist)
 
