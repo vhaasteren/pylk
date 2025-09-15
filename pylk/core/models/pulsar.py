@@ -375,18 +375,12 @@ class PulsarModel(QObject):
         if not hasattr(self, "_selected_mask") or self._selected_mask is None:
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
 
-        # Get current plot data - handle both Astropy quantities and plain arrays
+        # Get current plot data - all should be Astropy quantities
         mjd_data = self._pulsar.toas.get_mjds()
         res_data = self._pulsar.residuals.time_resids
 
-        # Extract MJDs (always in days)
-        mjd = mjd_data.value if hasattr(mjd_data, "value") else mjd_data
-
-        # Convert residuals to microseconds BEFORE extracting value
-        if hasattr(res_data, "to"):
-            res_us = res_data.to("us").value  # Convert to microseconds then extract
-        else:
-            res_us = res_data.value if hasattr(res_data, "value") else res_data
+        mjd = mjd_data.value  # MJDs in days
+        res_us = res_data.to("us").value  # Residuals in microseconds (standard plotting unit)
 
         # Find TOAs within the area
         in_area = (mjd >= x_min) & (mjd <= x_max) & (res_us >= y_min) & (res_us <= y_max)
@@ -470,22 +464,21 @@ class PulsarModel(QObject):
 
                     if residuals_length == toas_length:
                         # Filter residuals using the same mask as TOAs
+                        # Get residuals in microseconds, filter, keep in microseconds for MockResiduals
+                        import astropy.units as u
+
                         from pylk.core.models.mock_pulsar import MockResiduals
 
-                        # Get residuals in microseconds, filter, then convert back to seconds for MockResiduals
                         filtered_residuals_us = self._pulsar.residuals.time_resids.value[keep_mask]
-                        filtered_residuals_s = (
-                            filtered_residuals_us / 1e6
-                        )  # Convert back to seconds
 
                         # Create new MockResiduals with filtered data
                         new_residuals = MockResiduals(self._pulsar.toas, self._pulsar.model)
                         new_residuals.time_resids = (
-                            filtered_residuals_s * new_residuals.time_resids.unit
-                        )
+                            filtered_residuals_us * u.us
+                        )  # Keep in microseconds
                         self._pulsar.residuals = new_residuals
                         logger.debug(
-                            f"Updated mock residuals: removed TOA at index {index}, converted us->s"
+                            f"Updated mock residuals: removed TOA at index {index}, kept in microseconds"
                         )
                     else:
                         logger.warning(
