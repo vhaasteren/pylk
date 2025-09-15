@@ -356,11 +356,16 @@ class PlkView(QWidget):
         Args:
             selected_mask: Boolean array indicating which TOAs are selected
         """
+        logger.debug(
+            f"Selection changed signal received - mask type: {type(selected_mask)}, sum: {np.sum(selected_mask) if isinstance(selected_mask, np.ndarray) else 'N/A'}"
+        )
 
         if not isinstance(selected_mask, np.ndarray):
+            logger.debug("Selection mask is not numpy array, returning")
             return
 
         if not self._model:
+            logger.debug("No model available in _on_selection_changed")
             return
 
         # Get current residuals data from model
@@ -378,6 +383,9 @@ class PlkView(QWidget):
             return
 
         # Update the plot with selection
+        logger.debug(
+            f"Updating plot with selection: {np.sum(selected_mask)}/{len(selected_mask)} TOAs selected"
+        )
         self._update_plot_with_selection(selected_mask, residuals)
 
     def _clear_plot(self) -> None:
@@ -444,6 +452,14 @@ class PlkView(QWidget):
         logger.debug(
             f"Click event - button={event.button}, inaxes={event.inaxes}, model_available={self._model is not None}"
         )
+        if (
+            self._model
+            and hasattr(self._model, "selected_mask")
+            and self._model.selected_mask is not None
+        ):
+            logger.debug(
+                f"Selection before click: {np.sum(self._model.selected_mask)} TOAs selected"
+            )
 
         if not self._model:
             logger.debug("No model available, returning")
@@ -558,7 +574,17 @@ class PlkView(QWidget):
                 if index is not None:
                     self._model.toggle_selection(index)
                 else:
-                    logger.debug("Click not on a TOA, preserving current selection")
+                    logger.debug(
+                        f"Click not on a TOA, preserving current selection. Current selection: {np.sum(self._model.selected_mask) if hasattr(self._model, 'selected_mask') and self._model.selected_mask is not None else 0} TOAs"
+                    )
+                    # Trigger a visual update to ensure selection is visible after click on empty area
+                    if (
+                        hasattr(self._model, "selected_mask")
+                        and self._model.selected_mask is not None
+                        and np.any(self._model.selected_mask)
+                    ):
+                        # Re-emit the selection signal to trigger visual update
+                        self._model.selectionChanged.emit(self._model.selected_mask)
             else:
                 logger.debug("No drag_start, no selection")
 
@@ -859,11 +885,19 @@ Mouse Controls:
             xlim = self._ax.get_xlim()
             ylim = self._ax.get_ylim()
 
-            # Calculate normalized distance - units should already be converted for plotting
-            # Data should already be in the correct units from the plotting function
-            mjd_vals = mjd
-            res_vals = res_us
+            # Calculate normalized distance - ensure units compatibility
+            # Extract values from quantities if they have units, otherwise use as-is
+            if hasattr(mjd, "value"):
+                mjd_vals = mjd.value  # Extract dimensionless values for distance calculation
+            else:
+                mjd_vals = mjd
 
+            if hasattr(res_us, "value"):
+                res_vals = res_us.value  # Extract dimensionless values for distance calculation
+            else:
+                res_vals = res_us
+
+            # Now all values are dimensionless and compatible for arithmetic
             dist = ((mjd_vals - x) / (xlim[1] - xlim[0])) ** 2 + (
                 (res_vals - y) / (ylim[1] - ylim[0])
             ) ** 2
