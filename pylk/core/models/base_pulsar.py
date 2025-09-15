@@ -233,11 +233,14 @@ class BasePulsar(ABC):
             data["err"] = errors  # Keep as Quantity with units
             data["n"] = len(mjds)
 
-        # Get residuals data - preserve units
+        # Get residuals data - convert to microseconds for consistency
         if hasattr(resids, "time_resids"):
             res_values = resids.time_resids
-            # Always return as Astropy quantities with units
-            data["res"] = res_values  # Keep as Quantity with units
+            # Convert to microseconds for consistent units with errors
+            if hasattr(res_values, "to"):
+                data["res"] = res_values.to("us")  # Convert to microseconds
+            else:
+                data["res"] = res_values  # Keep as-is if no conversion method
 
         # Statistical measures
         if hasattr(resids, "chi2"):
