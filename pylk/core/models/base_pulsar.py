@@ -143,12 +143,28 @@ class BasePulsar(ABC):
         else:
             raise NotImplementedError("Fitter does not support fitting")
 
+        # Update the main model with fitted parameters
+        if hasattr(fitter, "model") and hasattr(self, "model"):
+            # Copy fitted parameters back to main model
+            for param_name in self.model.params:
+                if hasattr(fitter.model, param_name):
+                    fitted_param = getattr(fitter.model, param_name)
+                    main_param = getattr(self.model, param_name)
+                    # Update the parameter value using the quantity directly
+                    if hasattr(fitted_param, "quantity") and hasattr(main_param, "quantity"):
+                        main_param.quantity = fitted_param.quantity
+                    # Update the parameter uncertainty if available
+                    if hasattr(fitted_param, "uncertainty") and hasattr(main_param, "uncertainty"):
+                        main_param.uncertainty = fitted_param.uncertainty
+
         return {
             "success": True,
             "statistics": {
                 "chi2": getattr(fitter.resids, "chi2", None) if hasattr(fitter, "resids") else None,
                 "reduced_chi2": (
-                    getattr(fitter.resids, "reduced_chi2", None) if hasattr(fitter, "resids") else None
+                    getattr(fitter.resids, "reduced_chi2", None)
+                    if hasattr(fitter, "resids")
+                    else None
                 ),
                 "dof": getattr(fitter.resids, "dof", None) if hasattr(fitter, "resids") else None,
                 "rms": getattr(fitter.resids, "rms", None) if hasattr(fitter, "resids") else None,
@@ -277,7 +293,7 @@ class BasePulsar(ABC):
 
     def get_parameter_values(self) -> Dict[str, Any]:
         """Get all parameter values with units preserved.
-        
+
         Returns:
             Dictionary mapping parameter names to their values with units
         """
@@ -289,7 +305,7 @@ class BasePulsar(ABC):
 
     def update_parameter_states(self, selected_parameters: List[str]) -> None:
         """Update parameter states (frozen/unfrozen).
-        
+
         Args:
             selected_parameters: List of parameters to unfreeze (others will be frozen)
         """
@@ -298,14 +314,10 @@ class BasePulsar(ABC):
 
     def compute_residuals(self) -> Dict[str, Any]:
         """Compute residuals with units preserved.
-        
+
         Returns:
             Dictionary containing residuals with units
         """
         # This is a placeholder - subclasses should implement this
         # For now, return empty residuals
-        return {
-            "mjd": [],
-            "res": [],
-            "err": []
-        }
+        return {"mjd": [], "res": [], "err": []}

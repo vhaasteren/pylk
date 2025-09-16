@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -62,14 +63,22 @@ class PulsarModel(QObject):
         Args:
             parent: Optional parent QObject
             backend: Backend type ("pint" or "mock")
+
+        Raises:
+            ValueError: If backend type is invalid
         """
         super().__init__(parent)
+
+        # Validate backend type
+        if backend not in ["pint", "mock"]:
+            raise ValueError(f"Invalid backend type: {backend}. Must be 'pint' or 'mock'")
+
         self._backend_type = backend
         self._pulsar: BasePulsar | None = None
         self._par_path: str | None = None
         self._tim_path: str | None = None
         self._selected_mask: np.ndarray | None = None
-        
+
         # Fitting state
         self._is_fitted = False
         self._prefit_model = None
@@ -144,28 +153,174 @@ class PulsarModel(QObject):
             "backend_type": self._backend_type,
         }
 
+    # ===== Dynamic Parameter Filtering Methods =====
+
+    def get_fittable_parameters(self) -> list[str]:
+        """Get parameters that can be fitted based on PINT's own logic.
+
+        Returns:
+            List of parameter names that are fittable according to PINT
+        """
+        if not self._pulsar or not self._pulsar.model:
+            return []
+
+        model = self._pulsar.model
+        return model.fittable_params
+
+    def get_parameters_for_gui(self) -> list[str]:
+        """Get parameters that should be shown in GUI based on PINT analysis.
+
+        This method uses PINT's own parameter system to determine which parameters
+        should be displayed in the GUI, filtering out:
+        - Parameters in PINT's ignore_params list
+        - Function parameters (derived/computed parameters)
+        - Parameters without quantity values
+
+        Note: This shows ALL fittable parameters regardless of frozen state,
+        allowing users to control which parameters are fitted via checkboxes.
+
+        Returns:
+            List of parameter names suitable for GUI display
+        """
+        if not self._pulsar or not self._pulsar.model:
+            return []
+
+        model = self._pulsar.model
+        gui_params = []
+
+        # Get PINT's ignore parameters (module-level constant)
+        try:
+            from pint.models.timing_model import ignore_params
+        except ImportError:
+            # Fallback if PINT not available
+            ignore_params = set()
+
+        for param_name in model.params:
+            param = getattr(model, param_name)
+
+            # Skip if in PINT's ignore list
+            if param_name in ignore_params:
+                continue
+
+            # Skip if function parameter (derived/computed)
+            if hasattr(param, "paramType") and param.paramType == "funcParameter":
+                continue
+
+            # Skip if no quantity value
+            if not hasattr(param, "quantity") or param.quantity is None:
+                continue
+
+            # Include if fittable according to PINT (regardless of frozen state)
+            if param_name in model.fittable_params:
+                gui_params.append(param_name)
+
+        return gui_params
+
+    def get_parameter_info(self, param_name: str) -> dict[str, Any]:
+        """Get detailed information about a parameter for GUI display.
+
+        Args:
+            param_name: Name of the parameter to analyze
+
+        Returns:
+            Dictionary containing parameter metadata
+        """
+        if not self._pulsar or not self._pulsar.model:
+            return {}
+
+        model = self._pulsar.model
+
+        try:
+            param = getattr(model, param_name)
+        except AttributeError:
+            return {}
+
+        # Get PINT's ignore parameters
+        try:
+            from pint.models.timing_model import ignore_params
+        except ImportError:
+            ignore_params = set()
+
+        return {
+            "name": param_name,
+            "fittable": param_name in model.fittable_params,
+            "frozen": getattr(param, "frozen", True),
+            "has_quantity": hasattr(param, "quantity") and param.quantity is not None,
+            "is_func_param": hasattr(param, "paramType") and param.paramType == "funcParameter",
+            "is_mask_param": hasattr(param, "paramType") and param.paramType == "maskParameter",
+            "in_ignore_list": param_name in ignore_params,
+            "units": getattr(param, "units", ""),
+            "value": getattr(param, "quantity", None),
+            "uncertainty": getattr(param, "uncertainty", None),
+            "description": getattr(param, "description", ""),
+        }
+
+    def get_parameter_groups(self) -> dict[str, list[str]]:
+        """Get parameters grouped by component for GUI display.
+
+        Returns:
+            Dictionary mapping component names to lists of parameter names
+        """
+        if not self._pulsar or not self._pulsar.model:
+            return {}
+
+        model = self._pulsar.model
+        gui_params = self.get_parameters_for_gui()
+        groups = {}
+
+        for comp_name, comp in model.components.items():
+            comp_params = [p for p in gui_params if p in comp.params]
+            if comp_params:
+                groups[comp_name] = comp_params
+
+        return groups
+
     def load(
-        self, par_path: str, tim_path: str, fitter: str = "auto", ephem: str | None = None
+        self,
+        par_path: str | StringIO,
+        tim_path: str | StringIO,
+        fitter: str = "auto",
+        ephem: str | None = None,
     ) -> None:
         """Load PAR and TIM files using the current backend.
 
         Args:
-            par_path: Path to PAR file
-            tim_path: Path to TIM file
+            par_path: Path to PAR file or StringIO object
+            tim_path: Path to TIM file or StringIO object
             fitter: Fitter type (default: "auto")
             ephem: Ephemeris to use (default: None for PINT default)
         """
         try:
-            par_path = str(Path(par_path).resolve())
-            tim_path = str(Path(tim_path).resolve())
+            # Handle StringIO objects by creating temporary files
+            if hasattr(par_path, "read"):
+                import tempfile
 
-            logger.info(f"Loading PAR file: {par_path}")
-            logger.info(f"Loading TIM file: {tim_path}")
+                par_content = par_path.read()
+                par_path.seek(0)  # Reset StringIO position
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".par", delete=False) as f:
+                    f.write(par_content)
+                    par_path_str = f.name
+            else:
+                par_path_str = str(Path(par_path).resolve())
+
+            if hasattr(tim_path, "read"):
+                import tempfile
+
+                tim_content = tim_path.read()
+                tim_path.seek(0)  # Reset StringIO position
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".tim", delete=False) as f:
+                    f.write(tim_content)
+                    tim_path_str = f.name
+            else:
+                tim_path_str = str(Path(tim_path).resolve())
+
+            logger.info(f"Loading PAR file: {par_path_str}")
+            logger.info(f"Loading TIM file: {tim_path_str}")
             logger.info(f"Using backend: {self._backend_type}")
 
             # Create backend-specific pulsar
             if self._backend_type == "pint":
-                self._pulsar = PintPulsar(par_path=par_path, tim_path=tim_path)
+                self._pulsar = PintPulsar(par_path=par_path_str, tim_path=tim_path_str)
             elif self._backend_type == "mock":
                 raise ValueError(
                     "Mock backend cannot load from files - use load_mock_data() instead"
@@ -173,8 +328,8 @@ class PulsarModel(QObject):
             else:
                 raise ValueError(f"Unknown backend type: {self._backend_type}")
 
-            self._par_path = par_path
-            self._tim_path = tim_path
+            self._par_path = par_path_str
+            self._tim_path = tim_path_str
 
             logger.info(f"Successfully loaded model with {self._backend_type} backend")
             logger.info(f"Loaded {self._pulsar.toas.ntoas} TOAs")
@@ -221,6 +376,12 @@ class PulsarModel(QObject):
             # Initialize selection mask
             self._selected_mask = np.zeros(self._pulsar.toas.ntoas, dtype=bool)
             logger.debug(f"Initialized selection mask for {self._pulsar.toas.ntoas} mock TOAs")
+
+            # Reset fitting state
+            self._is_fitted = False
+            self._prefit_model = None
+            self._postfit_model = None
+            self._fit_statistics = None
 
             # Emit Qt signals
             self.modelChanged.emit()
@@ -511,160 +672,256 @@ class PulsarModel(QObject):
     parameterValuesChanged = pyqtSignal(dict)  # Parameter changes with units
     modelStateChanged = pyqtSignal(str)  # "prefit" or "postfit"
 
-    def fit_model(self, selected_parameters: list[str], fitting_options: dict[str, Any]) -> dict[str, Any]:
+    def fit_model(
+        self, selected_parameters: list[str], fitting_options: dict[str, Any]
+    ) -> dict[str, Any]:
         """Perform PINT fitting with selected parameters and options.
-        
+
         This method is a thin wrapper around the backend's fit() method,
         ensuring units are preserved throughout the process.
-        
+
         Args:
             selected_parameters: List of parameter names to fit
             fitting_options: Dictionary of fitting options
-            
+
         Returns:
             Dictionary containing fit results with units preserved
-            
+
         Raises:
             RuntimeError: If no backend is available
             ValueError: If parameters or options are invalid
         """
         if not self._pulsar:
             raise RuntimeError("No backend available for fitting")
-        
+
         # Validate backend type
         if self._backend_type not in ["pint", "mock"]:
             raise ValueError("Invalid backend")
-        
+
         # Validate parameters
         if not selected_parameters:
             raise ValueError("No parameters selected for fitting")
-        
+
         # Get available parameters from backend
         available_params = list(self._pulsar.get_parameter_values().keys())
         for param in selected_parameters:
             if param not in available_params:
                 raise ValueError(f"Invalid parameter: {param}")
-        
+
         # Validate fitter
         fitter = fitting_options.get("fitter", "GLSFitter")
-        valid_fitters = ["GLSFitter", "WLSFitter", "PowellFitter", "DownhillWLSFitter", "DownhillGLSFitter"]
+        valid_fitters = [
+            "GLSFitter",
+            "WLSFitter",
+            "PowellFitter",
+            "DownhillWLSFitter",
+            "DownhillGLSFitter",
+        ]
         if fitter not in valid_fitters:
             raise ValueError(f"Invalid fitter: {fitter}")
-        
+
         try:
+            # Store pre-fit model state BEFORE fitting
+            if hasattr(self._pulsar.model, "copy"):
+                self._prefit_model = self._pulsar.model.copy()
+            else:
+                # Fallback: create a reference to the current model
+                self._prefit_model = self._pulsar.model
+
             # Extract fitter type and pass it correctly
             fitter_type = fitting_options.pop("fitter", "GLSFitter")
-            
+
             # Filter out GUI-specific options that fitters don't understand
-            fitter_kwargs = {k: v for k, v in fitting_options.items() 
-                           if k not in ['subtract_mean', 'random_models', 'iterations']}
-            
+            fitter_kwargs = {
+                k: v
+                for k, v in fitting_options.items()
+                if k not in ["subtract_mean", "random_models", "iterations"]
+            }
+
             # Delegate to backend with units preservation
             fit_results = self._pulsar.fit(
-                params=selected_parameters,
-                fitter_type=fitter_type,
-                **fitter_kwargs
+                params=selected_parameters, fitter_type=fitter_type, **fitter_kwargs
             )
-            
+
             # Update internal state
             self._is_fitted = True
-            self._prefit_model = self._pulsar.model.copy() if hasattr(self._pulsar.model, 'copy') else self._pulsar.model
+            # Post-fit model is the current model (updated by fitter)
             self._postfit_model = self._pulsar.model
             self._fit_statistics = fit_results.get("statistics", {})
-            
+
             # Emit signals with units-preserved data
             self.fitCompleted.emit(fit_results)
             self.parameterValuesChanged.emit(fit_results.get("parameters", {}))
             self.modelStateChanged.emit("postfit")
-            
+
             return fit_results
-            
+
         except Exception as e:
             logger.error(f"Fitting failed: {e}", exc_info=True)
             raise
 
     def get_postfit_residuals(self) -> dict[str, Any]:
         """Get post-fit residuals with units preserved.
-        
+
         Returns:
             Dictionary containing post-fit residuals with units
-            
+
         Raises:
             RuntimeError: If no fit has been performed
         """
         if not self._is_fitted:
             raise RuntimeError("No fit performed")
-        
+
         if not self._pulsar:
             raise RuntimeError("No backend available")
-        
+
         # Use backend to compute post-fit residuals
         residuals = self._pulsar.compute_residuals()
-        
+
         return {
             "mjd": residuals["mjd"],  # Keep as Quantity
             "res": residuals["res"],  # Keep as Quantity
             "err": residuals["err"],  # Keep as Quantity
             "type": "postfit",
-            "statistics": self._fit_statistics
+            "statistics": self._fit_statistics,
+            "n": len(residuals["mjd"]),
+            "rms_us": 0.0,  # Will be calculated by the plot widget
         }
+
+    def get_prefit_residuals(self) -> dict[str, Any]:
+        """Get pre-fit residuals with units preserved.
+
+        Returns:
+            Dictionary containing pre-fit residuals with units
+        """
+        if not self._pulsar:
+            raise RuntimeError("No backend available")
+
+        # Use backend to compute pre-fit residuals
+        residuals = self._pulsar.compute_residuals()
+
+        return {
+            "mjd": residuals["mjd"],  # Keep as Quantity
+            "res": residuals["res"],  # Keep as Quantity
+            "err": residuals["err"],  # Keep as Quantity
+            "type": "prefit",
+            "statistics": None,
+            "n": len(residuals["mjd"]),
+            "rms_us": 0.0,  # Will be calculated by the plot widget
+        }
+
+    def _ensure_posepoch_for_astrometry(self) -> None:
+        """Ensure POSEPOCH is defined when fitting astrometric parameters.
+
+        PINT requires POSEPOCH to be defined when fitting proper motion parameters
+        (PMRA, PMDEC) or parallax (PX). If not defined, it defaults to PEPOCH.
+        """
+        if not self._pulsar or not self._pulsar.model:
+            return
+
+        model = self._pulsar.model
+
+        # Check if we have astrometric parameters that are free
+        astrometric_params = ["PMRA", "PMDEC", "PX"]
+        has_free_astrometric = any(
+            param_name in model.free_params for param_name in astrometric_params
+        )
+
+        if has_free_astrometric:
+            # Check if POSEPOCH is defined
+            if not hasattr(model, "POSEPOCH") or model.POSEPOCH.quantity is None:
+                # Set POSEPOCH to PEPOCH if available
+                if hasattr(model, "PEPOCH") and model.PEPOCH.quantity is not None:
+                    try:
+                        from pint.models.parameter import floatParameter
+
+                        # Create POSEPOCH parameter with PEPOCH value
+                        posepoch = floatParameter(
+                            name="POSEPOCH",
+                            value=model.PEPOCH.quantity.value,
+                            units=model.PEPOCH.units,
+                            description="Position epoch",
+                            frozen=True,
+                        )
+
+                        # Add to model
+                        model.add_param(posepoch, setup=True)
+                        logger.debug(
+                            f"Set POSEPOCH = {model.PEPOCH.quantity.value} for astrometric fitting"
+                        )
+
+                    except Exception as e:
+                        logger.warning(f"Failed to set POSEPOCH: {e}")
+                        # Try to set it directly
+                        try:
+                            model.POSEPOCH.value = model.PEPOCH.value
+                            model.POSEPOCH.frozen = True
+                            logger.debug(
+                                f"Set POSEPOCH = {model.PEPOCH.value} for astrometric fitting"
+                            )
+                        except Exception as e2:
+                            logger.error(f"Failed to set POSEPOCH directly: {e2}")
 
     def get_parameter_values(self) -> dict[str, Any]:
         """Get current parameter values with units preserved.
-        
+
         Returns:
             Dictionary mapping parameter names to their values with units
         """
         if not self._pulsar:
             raise RuntimeError("No backend available")
-        
+
         # Get parameters from backend with units preserved
         return self._pulsar.get_parameter_values()
 
     def update_parameter_states(self, selected_parameters: list[str]) -> None:
         """Update parameter states (frozen/unfrozen).
-        
+
         Args:
             selected_parameters: List of parameters to unfreeze (others will be frozen)
         """
         if not self._pulsar:
             raise RuntimeError("No backend available")
-        
+
         # Delegate to backend
         self._pulsar.update_parameter_states(selected_parameters)
 
     def revert_to_prefit(self) -> None:
         """Revert to pre-fit state.
-        
+
         Raises:
             RuntimeError: If no pre-fit state is available
         """
         if not self._is_fitted:
             raise RuntimeError("No pre-fit state")
-        
+
         if not self._prefit_model:
             raise RuntimeError("No pre-fit model available")
-        
+
         # Restore pre-fit model
         self._pulsar.model = self._prefit_model
         self._is_fitted = False
         self._postfit_model = None
         self._fit_statistics = None
-        
+
         # Emit signals
         self.modelStateChanged.emit("prefit")
 
     def reset_to_original(self) -> None:
         """Reset to original state.
-        
+
         Raises:
             RuntimeError: If no original state is available
         """
         if not self._is_fitted:
             raise RuntimeError("No original state")
-        
+
         # Reset to original state (reload data)
-        if self._par_path and self._tim_path:
+        if self._backend_type == "mock":
+            # For mock backend, reload mock data
+            self.load_mock_data()
+        elif self._par_path and self._tim_path:
+            # For PINT backend, reload original files
             self.load(self._par_path, self._tim_path)
         else:
             # If no original files, just clear fit state
@@ -672,26 +929,26 @@ class PulsarModel(QObject):
             self._prefit_model = None
             self._postfit_model = None
             self._fit_statistics = None
-        
+
         # Emit signals
         self.modelStateChanged.emit("prefit")
 
     @property
     def is_fitted(self) -> bool:
         """Whether a fit has been performed."""
-        return getattr(self, '_is_fitted', False)
+        return getattr(self, "_is_fitted", False)
 
     @property
     def prefit_model(self) -> Any:
         """The pre-fit model state."""
-        return getattr(self, '_prefit_model', None)
+        return getattr(self, "_prefit_model", None)
 
     @property
     def postfit_model(self) -> Any:
         """The post-fit model state."""
-        return getattr(self, '_postfit_model', None)
+        return getattr(self, "_postfit_model", None)
 
     @property
     def fit_statistics(self) -> dict[str, Any] | None:
         """The fit statistics."""
-        return getattr(self, '_fit_statistics', None)
+        return getattr(self, "_fit_statistics", None)

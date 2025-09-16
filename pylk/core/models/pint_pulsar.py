@@ -135,8 +135,8 @@ class PintPulsar(BasePulsar):
 
     def create_fitter(self, fitter_type: str = "auto", downhill: bool = True, **kwargs) -> Any:
         """Create PINT fitter (follows PINT patterns)"""
-        from pint.fitter import Fitter
         import pint.fitter as fitter_module
+        from pint.fitter import Fitter
 
         if fitter_type == "auto":
             self._fitter = Fitter.auto(self._toas, self._model, downhill=downhill, **kwargs)
@@ -293,15 +293,16 @@ class PintPulsar(BasePulsar):
         """Compute residuals with units preserved."""
         if not self._model or not self._toas:
             return {"mjd": [], "res": [], "err": []}
-        
+
         try:
             from pint.residuals import Residuals
+
             residuals = Residuals(self._toas, self._model)
-            
+
             return {
-                "mjd": residuals.get_MJDs(),
+                "mjd": residuals.toas.get_mjds(),
                 "res": residuals.resids,
-                "err": residuals.get_data_error()
+                "err": residuals.get_data_error(),
             }
         except ImportError:
             # Fallback if PINT not available
