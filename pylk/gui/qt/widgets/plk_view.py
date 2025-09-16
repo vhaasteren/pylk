@@ -247,10 +247,13 @@ class PlkView(QWidget):
             n = payload.get("n", 0)
 
             # Validate data types and lengths
+            # Check for valid data types including Quantity objects
+            from astropy.units import Quantity
+
             if (
-                not isinstance(mjd, (list, np.ndarray))
-                or not isinstance(res, (list, np.ndarray))
-                or not isinstance(err, (list, np.ndarray))
+                not isinstance(mjd, (list, np.ndarray, Quantity))
+                or not isinstance(res, (list, np.ndarray, Quantity))
+                or not isinstance(err, (list, np.ndarray, Quantity))
             ):
                 logger.warning("Invalid data types in residuals payload")
                 self._clear_plot()

@@ -187,7 +187,7 @@ class PlkFitBoxesWidget(QWidget):
         self._populate_parameters()
 
     def _populate_parameters(self) -> None:
-        """Populate parameter checkboxes based on the current model."""
+        """Populate parameter checkboxes using PINT's dynamic filtering."""
         if not self._model:
             logger.warning("No model available for parameter population")
             return
@@ -196,56 +196,104 @@ class PlkFitBoxesWidget(QWidget):
         self._clear_parameter_groups()
 
         try:
-            # Get model components and parameters
-            components = self._model.components.keys()
-            fitparams = [p for p in self._model.params if not getattr(self._model, p).frozen]
+            # Use dynamic parameter filtering if available
+            if hasattr(self._model, "get_parameter_groups"):
+                # Use PulsarModel's dynamic filtering
+                parameter_groups = self._model.get_parameter_groups()
+                # Get free parameters from the underlying PINT model
+                free_params = []
+                if (
+                    hasattr(self._model, "_pulsar")
+                    and self._model._pulsar
+                    and hasattr(self._model._pulsar, "model")
+                ):
+                    free_params = self._model._pulsar.model.free_params
 
-            logger.debug(
-                f"Found {len(components)} components and {len(fitparams)} fittable parameters"
-            )
+                logger.debug(
+                    f"Using dynamic filtering: {len(parameter_groups)} components, "
+                    f"{sum(len(params) for params in parameter_groups.values())} parameters"
+                )
 
-            for comp in components:
-                # Get parameters for this component
-                showpars = [
-                    p
-                    for p in self._model.components[comp].params
-                    if (
-                        p not in getattr(self._model, "nofitboxpars", [])
-                        and self._model[p].quantity is not None
-                        and p in self._model.fittable_params
-                        and not hasattr(self._model[p], "__class__")
-                        or not self._model[p].__class__.__name__ == "funcParameter"
-                    )
-                ]
+                for comp_name, param_names in parameter_groups.items():
+                    if not param_names:
+                        continue
 
-                # Skip components without fittable parameters
-                if not showpars:
-                    continue
+                    # Create component group
+                    group_widget = PlkParameterGroupWidget(comp_name, self)
 
-                # Create component group
-                group_widget = PlkParameterGroupWidget(comp, self)
+                    # Add parameters to group
+                    for param_name in param_names:
+                        # Check if parameter is currently free (not frozen)
+                        is_checked = param_name in free_params
+                        # Default DispersionDMX to off to avoid overwhelming the UI
+                        if comp_name == "DispersionDMX":
+                            is_checked = False
+                        group_widget.add_parameter(param_name, is_checked)
 
-                # Add parameters to group
-                for par in showpars:
-                    is_checked = par in fitparams
-                    # Default DispersionDMX to off to avoid overwhelming the UI
-                    if comp == "DispersionDMX":
-                        is_checked = False
-                    group_widget.add_parameter(par, is_checked)
+                    # Connect signals
+                    group_widget.componentToggled.connect(self._on_component_toggled)
+                    group_widget.parameterToggled.connect(self._on_parameter_toggled)
 
-                # Connect signals
-                group_widget.componentToggled.connect(self._on_component_toggled)
-                group_widget.parameterToggled.connect(self._on_parameter_toggled)
+                    # Add to layout
+                    self._container_layout.addWidget(group_widget)
+                    self._component_groups[comp_name] = group_widget
 
-                # Add to layout
-                self._container_layout.addWidget(group_widget)
-                self._component_groups[comp] = group_widget
+                    # Check component if any parameters are checked
+                    if any(param_name in free_params for param_name in param_names):
+                        group_widget.setChecked(True)
 
-                # Check component if any parameters are checked
-                if any(par in fitparams for par in showpars):
-                    group_widget.setChecked(True)
+                    logger.debug(f"Added component {comp_name} with {len(param_names)} parameters")
 
-                logger.debug(f"Added component {comp} with {len(showpars)} parameters")
+            else:
+                # Fallback to old method for backward compatibility
+                logger.debug("Using fallback parameter filtering")
+                components = self._model.components.keys()
+                fitparams = [p for p in self._model.params if not getattr(self._model, p).frozen]
+
+                logger.debug(
+                    f"Found {len(components)} components and {len(fitparams)} fittable parameters"
+                )
+
+                for comp in components:
+                    # Get parameters for this component using PINT's fittable_params
+                    showpars = [
+                        p
+                        for p in self._model.components[comp].params
+                        if (
+                            p in self._model.fittable_params
+                            and hasattr(self._model[p], "quantity")
+                            and self._model[p].quantity is not None
+                        )
+                    ]
+
+                    # Skip components without fittable parameters
+                    if not showpars:
+                        continue
+
+                    # Create component group
+                    group_widget = PlkParameterGroupWidget(comp, self)
+
+                    # Add parameters to group
+                    for par in showpars:
+                        is_checked = par in fitparams
+                        # Default DispersionDMX to off to avoid overwhelming the UI
+                        if comp == "DispersionDMX":
+                            is_checked = False
+                        group_widget.add_parameter(par, is_checked)
+
+                    # Connect signals
+                    group_widget.componentToggled.connect(self._on_component_toggled)
+                    group_widget.parameterToggled.connect(self._on_parameter_toggled)
+
+                    # Add to layout
+                    self._container_layout.addWidget(group_widget)
+                    self._component_groups[comp] = group_widget
+
+                    # Check component if any parameters are checked
+                    if any(par in fitparams for par in showpars):
+                        group_widget.setChecked(True)
+
+                    logger.debug(f"Added component {comp} with {len(showpars)} parameters")
 
         except Exception as e:
             logger.error(f"Error populating parameters: {e}")

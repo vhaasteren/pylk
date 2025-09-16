@@ -54,7 +54,7 @@ class MainWindow(QMainWindow):
 
         self._init_ui()
         self._restore_geometry()
-        
+
         # Connect fitting signals after UI is initialized
         self._connect_fitting_signals()
 
@@ -521,9 +521,9 @@ class MainWindow(QMainWindow):
         # Update backend display
         self._update_backend_display(model.backend_type)
 
-        # Connect model to parameter panel (pass underlying PINT model)
+        # Connect model to parameter panel (pass PulsarModel wrapper)
         if hasattr(self, "parameter_panel"):
-            self.parameter_panel.set_model(model.model)
+            self.parameter_panel.set_model(model)
 
         self._show_plotting_view(model)
 
@@ -603,7 +603,9 @@ class MainWindow(QMainWindow):
             # Get fitting options from options bar
             fitting_options = {
                 "fitter": (
-                    self.fitter_combo.currentText() if hasattr(self, "fitter_combo") else "WLSFitter"
+                    self.fitter_combo.currentText()
+                    if hasattr(self, "fitter_combo")
+                    else "WLSFitter"
                 ),
                 "subtract_mean": (
                     self.subtract_mean_cb.isChecked()
@@ -672,6 +674,7 @@ class MainWindow(QMainWindow):
     def _on_fit_completed(self, results: dict[str, Any]) -> None:
         """Handle fit completed signal."""
         self._set_status("Fit completed successfully")
+
         # Update results panel if available
         if hasattr(self, "results_panel"):
             # Update statistics if provided
@@ -681,6 +684,47 @@ class MainWindow(QMainWindow):
             # Update parameter changes if provided
             if "parameters" in results:
                 self.results_panel.update_parameter_changes(results["parameters"])
+
+        # Update plot to show post-fit residuals
+        self._update_plot_after_fit()
+
+    def _update_plot_after_fit(self) -> None:
+        """Update the plot after fitting is completed.
+
+        This method is called after a successful fit to update the plot
+        with post-fit residuals and any other post-fit data.
+        """
+        if not self._project_controller.is_active():
+            return
+
+        model = self._project_controller._model
+        if not hasattr(model, "_pulsar") or not model._pulsar:
+            return
+
+        try:
+            # Get post-fit residuals if available
+            if model.is_fitted and hasattr(model, "get_postfit_residuals"):
+                residuals_data = model.get_postfit_residuals()
+            else:
+                # Fall back to pre-fit residuals
+                residuals_data = model.get_prefit_residuals()
+
+            # Update the plot if canvas is available
+            if hasattr(self, "canvas") and self.canvas and residuals_data:
+                if hasattr(self.canvas, "on_residuals_changed"):
+                    self.canvas.on_residuals_changed(residuals_data)
+                    logger.debug("Updated plot after fitting completion")
+
+                # Also update selection if available
+                if hasattr(model, "_selected_mask") and model._selected_mask is not None:
+                    if hasattr(self.canvas, "_update_plot_with_selection"):
+                        self.canvas._update_plot_with_selection(
+                            model._selected_mask, residuals_data
+                        )
+                        logger.debug("Updated plot selection after fitting completion")
+
+        except Exception as e:
+            logger.error(f"Failed to update plot after fitting: {e}")
 
     def _on_fit_failed(self, error_message: str) -> None:
         """Handle fit failed signal."""
@@ -703,14 +747,127 @@ class MainWindow(QMainWindow):
             self.results_panel.update_fit_statistics(statistics)
 
     def _on_parameter_changed(self, parameter_name: str, is_checked: bool) -> None:
-        """Handle parameter changed signal from parameter panel."""
-        # Could add parameter change tracking here if needed
-        pass
+        """Handle parameter changed signal from parameter panel.
+
+        This updates the parameter's frozen state in the PINT model:
+        - is_checked = True means parameter should be fitted (not frozen)
+        - is_checked = False means parameter should be frozen (not fitted)
+        """
+        if not self._project_controller.is_active():
+            logger.warning("No active project to update parameter state")
+            return
+
+        model = self._project_controller._model
+        if (
+            not hasattr(model, "_pulsar")
+            or not model._pulsar
+            or not hasattr(model._pulsar, "model")
+        ):
+            logger.warning("No PINT model available to update parameter state")
+            return
+
+        try:
+            # Update frozen state: checked = not frozen
+            param = getattr(model._pulsar.model, parameter_name)
+            param.frozen = not is_checked
+
+            # Update both prefit and postfit models if fitted
+            if model.is_fitted and hasattr(model, "_postfit_model") and model._postfit_model:
+                postfit_param = getattr(model._postfit_model, parameter_name)
+                postfit_param.frozen = not is_checked
+
+            # Handle astrometric parameters that need POSEPOCH
+            if is_checked and parameter_name in ["PMRA", "PMDEC", "PX"]:
+                model._ensure_posepoch_for_astrometry()
+
+            logger.debug(f"Updated parameter {parameter_name}: frozen={not is_checked}")
+
+            # Trigger plot update to reflect parameter state change
+            self._update_plot_after_parameter_change()
+
+        except AttributeError as e:
+            logger.error(f"Failed to update parameter {parameter_name}: {e}")
+        except Exception as e:
+            logger.error(f"Unexpected error updating parameter {parameter_name}: {e}")
 
     def _on_component_changed(self, component_name: str, is_checked: bool) -> None:
-        """Handle component changed signal from parameter panel."""
-        # Could add component change tracking here if needed
-        pass
+        """Handle component changed signal from parameter panel.
+
+        This updates all parameters in the component to match the component state.
+        """
+        if not self._project_controller.is_active():
+            logger.warning("No active project to update component state")
+            return
+
+        model = self._project_controller._model
+        if (
+            not hasattr(model, "_pulsar")
+            or not model._pulsar
+            or not hasattr(model._pulsar, "model")
+        ):
+            logger.warning("No PINT model available to update component state")
+            return
+
+        try:
+            # Get all parameters in this component
+            component_params = []
+            if hasattr(model, "get_parameter_groups"):
+                parameter_groups = model.get_parameter_groups()
+                component_params = parameter_groups.get(component_name, [])
+
+            # Update all parameters in the component
+            for param_name in component_params:
+                param = getattr(model._pulsar.model, param_name)
+                param.frozen = not is_checked
+
+                # Update both prefit and postfit models if fitted
+                if model.is_fitted and hasattr(model, "_postfit_model") and model._postfit_model:
+                    postfit_param = getattr(model._postfit_model, param_name)
+                    postfit_param.frozen = not is_checked
+
+            logger.debug(
+                f"Updated component {component_name}: frozen={not is_checked} for {len(component_params)} parameters"
+            )
+
+            # Trigger plot update to reflect component state change
+            self._update_plot_after_parameter_change()
+
+        except Exception as e:
+            logger.error(f"Unexpected error updating component {component_name}: {e}")
+
+    def _update_plot_after_parameter_change(self) -> None:
+        """Update the plot after parameter state changes.
+
+        This method is called when parameters are toggled to ensure the plot
+        reflects the current parameter state (e.g., different residuals if
+        parameters are frozen/unfrozen).
+        """
+        if not self._project_controller.is_active():
+            return
+
+        model = self._project_controller._model
+        if not hasattr(model, "_pulsar") or not model._pulsar:
+            return
+
+        try:
+            # Get current residuals data and update the plot
+            if hasattr(self, "canvas") and self.canvas:
+                # Get current residuals data
+                residuals_data = model.get_prefit_residuals()
+                if residuals_data and hasattr(self.canvas, "on_residuals_changed"):
+                    self.canvas.on_residuals_changed(residuals_data)
+                    logger.debug("Updated plot after parameter state change")
+
+                # Also update selection if available (same logic as _update_plot_after_fit)
+                if hasattr(model, "_selected_mask") and model._selected_mask is not None:
+                    if hasattr(self.canvas, "_update_plot_with_selection"):
+                        self.canvas._update_plot_with_selection(
+                            model._selected_mask, residuals_data
+                        )
+                        logger.debug("Updated plot selection after parameter change")
+
+        except Exception as e:
+            logger.error(f"Failed to update plot after parameter change: {e}")
 
     def _on_fitter_changed(self, fitter_name: str) -> None:
         """Handle fitter changed signal from options bar."""
