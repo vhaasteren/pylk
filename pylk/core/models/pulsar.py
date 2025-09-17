@@ -810,6 +810,21 @@ class PulsarModel(QObject):
             "rms_us": 0.0,  # Will be calculated by the plot widget
         }
 
+    def get_current_residuals(self) -> dict[str, Any]:
+        """Get current residuals based on model state.
+
+        Returns postfit residuals if fitted, otherwise prefit residuals.
+        This provides a consistent data source for the GUI.
+        """
+        if self._is_fitted and hasattr(self, "get_postfit_residuals"):
+            try:
+                return self.get_postfit_residuals()
+            except Exception:
+                # Fall back to prefit if postfit fails
+                return self.get_prefit_residuals()
+        else:
+            return self.get_prefit_residuals()
+
     def get_parameter_values(self) -> dict[str, Any]:
         """Get current parameter values with units preserved.
 

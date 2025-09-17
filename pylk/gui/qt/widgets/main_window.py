@@ -704,10 +704,10 @@ class MainWindow(QMainWindow):
 
         try:
             # Get residuals data based on context
-            if use_postfit and model.is_fitted and hasattr(model, "get_postfit_residuals"):
+            if use_postfit:
                 residuals_data = model.get_postfit_residuals()
             else:
-                residuals_data = model.get_prefit_residuals()
+                residuals_data = model.get_current_residuals()  # Clearer than get_prefit_residuals()
 
             # Update plot
             if hasattr(self, "canvas") and self.canvas and residuals_data:
