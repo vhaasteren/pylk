@@ -688,11 +688,11 @@ class MainWindow(QMainWindow):
         # Update plot to show post-fit residuals
         self._update_plot_after_fit()
 
-    def _update_plot_after_fit(self) -> None:
-        """Update the plot after fitting is completed.
+    def _update_plot(self, use_postfit: bool = False) -> None:
+        """Unified plot update method with consistent logic.
 
-        This method is called after a successful fit to update the plot
-        with post-fit residuals and any other post-fit data.
+        Args:
+            use_postfit: If True, use postfit residuals; otherwise use current residuals
         """
         if not self._project_controller.is_active():
             return
@@ -702,29 +702,80 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            # Get post-fit residuals if available
-            if model.is_fitted and hasattr(model, "get_postfit_residuals"):
+            # Get residuals data based on context
+            if use_postfit and model.is_fitted and hasattr(model, "get_postfit_residuals"):
                 residuals_data = model.get_postfit_residuals()
             else:
-                # Fall back to pre-fit residuals
                 residuals_data = model.get_prefit_residuals()
 
-            # Update the plot if canvas is available
+            # Update plot
             if hasattr(self, "canvas") and self.canvas and residuals_data:
                 if hasattr(self.canvas, "on_residuals_changed"):
                     self.canvas.on_residuals_changed(residuals_data)
-                    logger.debug("Updated plot after fitting completion")
+                    logger.debug("Updated plot")
 
-                # Also update selection if available
+                # Update selection if available
                 if hasattr(model, "_selected_mask") and model._selected_mask is not None:
                     if hasattr(self.canvas, "_update_plot_with_selection"):
                         self.canvas._update_plot_with_selection(
                             model._selected_mask, residuals_data
                         )
-                        logger.debug("Updated plot selection after fitting completion")
+                        logger.debug("Updated plot selection")
 
         except Exception as e:
-            logger.error(f"Failed to update plot after fitting: {e}")
+            logger.error(f"Failed to update plot: {e}")
+
+    def _ensure_posepoch_for_astrometry(self, model) -> None:
+        """Ensure POSEPOCH is defined when fitting astrometric parameters.
+
+        This is GUI-specific logic that should not be in the model layer.
+        Similar epoch parameters include PEPOCH (pulse epoch) and DMEPOCH (dispersion measure epoch).
+        """
+        if not model._pulsar or not model._pulsar.model:
+            return
+
+        pint_model = model._pulsar.model
+        astrometric_params = ["PMRA", "PMDEC", "PX"]
+        has_free_astrometric = any(
+            param_name in pint_model.free_params for param_name in astrometric_params
+        )
+
+        if has_free_astrometric:
+            if not hasattr(pint_model, "POSEPOCH") or pint_model.POSEPOCH.quantity is None:
+                if hasattr(pint_model, "PEPOCH") and pint_model.PEPOCH.quantity is not None:
+                    try:
+                        from pint.models.parameter import floatParameter
+
+                        # Create POSEPOCH parameter with PEPOCH value
+                        posepoch = floatParameter(
+                            name="POSEPOCH",
+                            value=pint_model.PEPOCH.quantity.value,
+                            units=pint_model.PEPOCH.units,
+                            description="Position epoch",
+                            frozen=True,
+                        )
+
+                        # Add to model
+                        pint_model.add_param(posepoch, setup=True)
+                        logger.debug(
+                            f"Set POSEPOCH = {pint_model.PEPOCH.quantity.value} for astrometric fitting"
+                        )
+
+                    except Exception as e:
+                        logger.warning(f"Failed to set POSEPOCH: {e}")
+                        # Try to set it directly
+                        try:
+                            pint_model.POSEPOCH.value = pint_model.PEPOCH.value
+                            pint_model.POSEPOCH.frozen = True
+                            logger.debug(
+                                f"Set POSEPOCH = {pint_model.PEPOCH.value} for astrometric fitting"
+                            )
+                        except Exception as e2:
+                            logger.error(f"Failed to set POSEPOCH directly: {e2}")
+
+    def _update_plot_after_fit(self) -> None:
+        """Update plot after fitting - uses postfit residuals."""
+        self._update_plot(use_postfit=True)
 
     def _on_fit_failed(self, error_message: str) -> None:
         """Handle fit failed signal."""
@@ -778,7 +829,7 @@ class MainWindow(QMainWindow):
 
             # Handle astrometric parameters that need POSEPOCH
             if is_checked and parameter_name in ["PMRA", "PMDEC", "PX"]:
-                model._ensure_posepoch_for_astrometry()
+                self._ensure_posepoch_for_astrometry(model)
 
             logger.debug(f"Updated parameter {parameter_name}: frozen={not is_checked}")
 
@@ -836,38 +887,8 @@ class MainWindow(QMainWindow):
             logger.error(f"Unexpected error updating component {component_name}: {e}")
 
     def _update_plot_after_parameter_change(self) -> None:
-        """Update the plot after parameter state changes.
-
-        This method is called when parameters are toggled to ensure the plot
-        reflects the current parameter state (e.g., different residuals if
-        parameters are frozen/unfrozen).
-        """
-        if not self._project_controller.is_active():
-            return
-
-        model = self._project_controller._model
-        if not hasattr(model, "_pulsar") or not model._pulsar:
-            return
-
-        try:
-            # Get current residuals data and update the plot
-            if hasattr(self, "canvas") and self.canvas:
-                # Get current residuals data
-                residuals_data = model.get_prefit_residuals()
-                if residuals_data and hasattr(self.canvas, "on_residuals_changed"):
-                    self.canvas.on_residuals_changed(residuals_data)
-                    logger.debug("Updated plot after parameter state change")
-
-                # Also update selection if available (same logic as _update_plot_after_fit)
-                if hasattr(model, "_selected_mask") and model._selected_mask is not None:
-                    if hasattr(self.canvas, "_update_plot_with_selection"):
-                        self.canvas._update_plot_with_selection(
-                            model._selected_mask, residuals_data
-                        )
-                        logger.debug("Updated plot selection after parameter change")
-
-        except Exception as e:
-            logger.error(f"Failed to update plot after parameter change: {e}")
+        """Update plot after parameter change - uses prefit residuals."""
+        self._update_plot(use_postfit=False)
 
     def _on_fitter_changed(self, fitter_name: str) -> None:
         """Handle fitter changed signal from options bar."""

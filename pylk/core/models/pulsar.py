@@ -810,58 +810,6 @@ class PulsarModel(QObject):
             "rms_us": 0.0,  # Will be calculated by the plot widget
         }
 
-    def _ensure_posepoch_for_astrometry(self) -> None:
-        """Ensure POSEPOCH is defined when fitting astrometric parameters.
-
-        PINT requires POSEPOCH to be defined when fitting proper motion parameters
-        (PMRA, PMDEC) or parallax (PX). If not defined, it defaults to PEPOCH.
-        """
-        if not self._pulsar or not self._pulsar.model:
-            return
-
-        model = self._pulsar.model
-
-        # Check if we have astrometric parameters that are free
-        astrometric_params = ["PMRA", "PMDEC", "PX"]
-        has_free_astrometric = any(
-            param_name in model.free_params for param_name in astrometric_params
-        )
-
-        if has_free_astrometric:
-            # Check if POSEPOCH is defined
-            if not hasattr(model, "POSEPOCH") or model.POSEPOCH.quantity is None:
-                # Set POSEPOCH to PEPOCH if available
-                if hasattr(model, "PEPOCH") and model.PEPOCH.quantity is not None:
-                    try:
-                        from pint.models.parameter import floatParameter
-
-                        # Create POSEPOCH parameter with PEPOCH value
-                        posepoch = floatParameter(
-                            name="POSEPOCH",
-                            value=model.PEPOCH.quantity.value,
-                            units=model.PEPOCH.units,
-                            description="Position epoch",
-                            frozen=True,
-                        )
-
-                        # Add to model
-                        model.add_param(posepoch, setup=True)
-                        logger.debug(
-                            f"Set POSEPOCH = {model.PEPOCH.quantity.value} for astrometric fitting"
-                        )
-
-                    except Exception as e:
-                        logger.warning(f"Failed to set POSEPOCH: {e}")
-                        # Try to set it directly
-                        try:
-                            model.POSEPOCH.value = model.PEPOCH.value
-                            model.POSEPOCH.frozen = True
-                            logger.debug(
-                                f"Set POSEPOCH = {model.PEPOCH.value} for astrometric fitting"
-                            )
-                        except Exception as e2:
-                            logger.error(f"Failed to set POSEPOCH directly: {e2}")
-
     def get_parameter_values(self) -> dict[str, Any]:
         """Get current parameter values with units preserved.
 
