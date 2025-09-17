@@ -697,20 +697,20 @@ class MainWindow(QMainWindow):
         It handles both prefit and postfit residual data sources intelligently.
 
         Args:
-            use_postfit: If True, force use of postfit residuals; otherwise use 
+            use_postfit: If True, force use of postfit residuals; otherwise use
                         intelligent residual selection via get_current_residuals()
-        
+
         Behavior:
             - Validates project controller and model availability
             - Selects appropriate residual data source based on use_postfit parameter
             - Updates canvas with residual data if available
             - Handles selection mask updates for data filtering
             - Includes comprehensive error handling and logging
-        
+
         Data Source Selection:
             - use_postfit=True: Always uses get_postfit_residuals()
             - use_postfit=False: Uses get_current_residuals() for intelligent selection
-        
+
         Example:
             >>> window._update_plot(use_postfit=False)  # Use intelligent selection
             >>> window._update_plot(use_postfit=True)   # Force postfit residuals

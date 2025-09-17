@@ -14,13 +14,9 @@ from PyQt6.QtWidgets import QApplication
 from pylk.gui.qt.widgets.plk_view import PlkView
 from tests.test_units_utils import (
     assert_array_has_units,
-    assert_array_is_angle_quantity,
     assert_array_is_frequency_quantity,
     assert_array_is_time_quantity,
     assert_has_units,
-    assert_is_angle_quantity,
-    assert_is_dimensionless_quantity,
-    assert_is_frequency_quantity,
     assert_is_time_quantity,
 )
 

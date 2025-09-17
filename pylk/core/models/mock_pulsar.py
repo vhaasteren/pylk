@@ -501,11 +501,11 @@ class MockPulsar(BasePulsar):
     def compute_residuals(self) -> Dict[str, Any]:
         """Compute residuals with units preserved."""
         # Create residuals if they don't exist
-        if not hasattr(self, '_mock_residuals') or self._mock_residuals is None:
+        if not hasattr(self, "_mock_residuals") or self._mock_residuals is None:
             self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
-        
+
         return {
             "mjd": self._mock_toas.get_mjds(),  # Get MJDs from TOAs
             "res": self._mock_residuals.time_resids,  # Use time_resids as residuals
-            "err": self._mock_toas.get_errors()  # Get errors from TOAs
+            "err": self._mock_toas.get_errors(),  # Get errors from TOAs
         }
