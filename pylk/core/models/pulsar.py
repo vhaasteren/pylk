@@ -813,8 +813,29 @@ class PulsarModel(QObject):
     def get_current_residuals(self) -> dict[str, Any]:
         """Get current residuals based on model state.
 
-        Returns postfit residuals if fitted, otherwise prefit residuals.
-        This provides a consistent data source for the GUI.
+        This method provides a consistent data source for the GUI by automatically
+        selecting the appropriate residual data based on the model's fitted state.
+        
+        Returns:
+            dict[str, Any]: Dictionary containing residual data with keys:
+                - 'mjd': MJD values as Quantity with units
+                - 'res': Residual values as Quantity with units  
+                - 'err': Error values as Quantity with units
+                - 'type': String indicating 'prefit' or 'postfit'
+                - 'n': Number of data points
+                - 'rms_us': RMS value in microseconds
+                - 'statistics': Statistical information (if available)
+        
+        Behavior:
+            - If model is fitted and postfit residuals are available: returns postfit residuals
+            - If model is not fitted or postfit fails: returns prefit residuals
+            - Includes error handling with fallback to prefit residuals
+        
+        Example:
+            >>> model = PulsarModel(backend="mock")
+            >>> model.load_mock_data()
+            >>> residuals = model.get_current_residuals()
+            >>> print(f"Residual type: {residuals['type']}")
         """
         if self._is_fitted and hasattr(self, "get_postfit_residuals"):
             try:

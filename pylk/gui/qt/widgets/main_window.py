@@ -692,8 +692,28 @@ class MainWindow(QMainWindow):
     def _update_plot(self, use_postfit: bool = False) -> None:
         """Unified plot update method with consistent logic.
 
+        This method provides a single source of truth for plot updates, eliminating
+        code duplication and ensuring consistent behavior across all plot update scenarios.
+        It handles both prefit and postfit residual data sources intelligently.
+
         Args:
-            use_postfit: If True, use postfit residuals; otherwise use current residuals
+            use_postfit: If True, force use of postfit residuals; otherwise use 
+                        intelligent residual selection via get_current_residuals()
+        
+        Behavior:
+            - Validates project controller and model availability
+            - Selects appropriate residual data source based on use_postfit parameter
+            - Updates canvas with residual data if available
+            - Handles selection mask updates for data filtering
+            - Includes comprehensive error handling and logging
+        
+        Data Source Selection:
+            - use_postfit=True: Always uses get_postfit_residuals()
+            - use_postfit=False: Uses get_current_residuals() for intelligent selection
+        
+        Example:
+            >>> window._update_plot(use_postfit=False)  # Use intelligent selection
+            >>> window._update_plot(use_postfit=True)   # Force postfit residuals
         """
         if not self._project_controller.is_active():
             return
@@ -707,7 +727,9 @@ class MainWindow(QMainWindow):
             if use_postfit:
                 residuals_data = model.get_postfit_residuals()
             else:
-                residuals_data = model.get_current_residuals()  # Clearer than get_prefit_residuals()
+                residuals_data = (
+                    model.get_current_residuals()
+                )  # Clearer than get_prefit_residuals()
 
             # Update plot
             if hasattr(self, "canvas") and self.canvas and residuals_data:
