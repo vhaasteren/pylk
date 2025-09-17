@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
 )
 
 from pylk.core.controllers.project import ProjectController
+from pylk.core.models.pulsar import PulsarModel
 from pylk.core.widgets.central_placeholder import CentralPlaceholder
 
 from .fit_stats_widget import PlkFitStatsWidget
@@ -725,7 +726,7 @@ class MainWindow(QMainWindow):
         except Exception as e:
             logger.error(f"Failed to update plot: {e}")
 
-    def _ensure_posepoch_for_astrometry(self, model) -> None:
+    def _ensure_posepoch_for_astrometry(self, model: PulsarModel) -> None:
         """Ensure POSEPOCH is defined when fitting astrometric parameters.
 
         This is GUI-specific logic that should not be in the model layer.
