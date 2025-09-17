@@ -21,7 +21,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget, so we can't add it to qtbot
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Test fitting
         controller.perform_fit(["F0"], {"fitter": "GLSFitter"})
@@ -35,7 +35,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Track signal emissions
         signals_emitted = {
@@ -108,7 +108,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Track signal emissions
         fit_failed_emitted = False
@@ -134,7 +134,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Perform initial fit
         controller.perform_fit(["F0"], {"fitter": "GLSFitter"})
@@ -174,7 +174,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Perform fit
         controller.perform_fit(["F0"], {"fitter": "GLSFitter"})
@@ -214,7 +214,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Perform fit
         controller.perform_fit(["F0"], {"fitter": "GLSFitter"})
@@ -254,7 +254,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Track signal emissions
         signals_emitted = {
@@ -316,7 +316,7 @@ class TestProjectControllerFittingIntegration:
         controller = ProjectController(default_backend="mock")
         qtbot.addWidget(controller)
 
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
         controller.perform_fit(["F0"], {"fitter": "GLSFitter"})
 
         # Test with pint backend (if available)
@@ -329,7 +329,7 @@ class TestProjectControllerFittingIntegration:
 
             par_file = StringIO(SIMPLE_PULSAR_PAR)
             tim_file = StringIO(SIMPLE_PULSAR_TIM)
-            controller_pint.open_project(par_file, tim_file)
+            _ = controller_pint.open_project(par_file, tim_file)
 
             controller_pint.perform_fit(["F0"], {"fitter": "GLSFitter"})
 
@@ -367,7 +367,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Track progress updates
         progress_updates = []
@@ -391,7 +391,7 @@ class TestProjectControllerFittingIntegration:
         # ProjectController is QObject, not QWidget
 
         # Load mock project
-        controller.open_mock_project()
+        _ = controller.open_mock_project()
 
         # Test with valid parameters
         controller.perform_fit(["F0", "F1"], {"fitter": "GLSFitter"})
