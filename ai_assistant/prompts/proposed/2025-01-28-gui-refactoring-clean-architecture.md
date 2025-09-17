@@ -282,6 +282,7 @@ def _ensure_posepoch_for_astrometry(self) -> None:
 
     PINT requires POSEPOCH to be defined when fitting proper motion parameters
     (PMRA, PMDEC) or parallax (PX). If not defined, it defaults to PEPOCH.
+    Similar epoch parameters include PEPOCH (pulse epoch) and DMEPOCH (dispersion measure epoch).
     """
     if not self._pulsar or not self._pulsar.model:
         return
@@ -343,6 +344,7 @@ def _ensure_posepoch_for_astrometry(self, model: PulsarModel) -> None:
     """Ensure POSEPOCH is defined when fitting astrometric parameters.
     
     This is GUI-specific logic that should not be in the model layer.
+    Similar epoch parameters include PEPOCH (pulse epoch) and DMEPOCH (dispersion measure epoch).
     """
     if not model._pulsar or not model._pulsar.model:
         return
@@ -662,6 +664,12 @@ class TestMainWindowAstrometricLogic:
         window = MainWindow()
         # Mock model without free astrometric parameters
         # Test no POSEPOCH creation
+        
+    def test_epoch_parameter_handling(self):
+        """Test handling of various epoch parameters (POSEPOCH, PEPOCH, DMEPOCH)."""
+        window = MainWindow()
+        # Mock model with different epoch parameters
+        # Test that POSEPOCH, PEPOCH, and DMEPOCH are handled appropriately
 ```
 
 #### 3. Residual Data Source Tests
@@ -754,6 +762,12 @@ class TestIntegrationPlotUpdates:
         # Load data with astrometric parameters
         # Toggle PMRA parameter
         # Verify POSEPOCH handling
+        
+    def test_epoch_parameter_integration(self):
+        """Test integration of POSEPOCH, PEPOCH, and DMEPOCH parameters."""
+        # Load data with various epoch parameters
+        # Test parameter interactions and dependencies
+        # Verify proper epoch parameter handling
 ```
 
 ### Performance Tests
@@ -913,6 +927,7 @@ def test_units_preservation_in_plot_updates(self):
 - Validation that POSEPOCH is set correctly
 - Error handling tests for edge cases
 - Documentation of expected behavior
+- Consideration of related epoch parameters (PEPOCH, DMEPOCH)
 
 #### Data Source Selection Changes
 **Risk**: Wrong residual data might be displayed
