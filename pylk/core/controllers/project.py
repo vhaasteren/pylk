@@ -12,17 +12,15 @@ from ..models.pulsar import PulsarModel
 class ProjectController(QObject):
     """Core controller for managing project state and coordinating model/view (GUI-agnostic)."""
 
-    # Qt signals
-    projectLoaded = pyqtSignal(object)  # PulsarModel
-    projectClosed = pyqtSignal()  # Project closed
-
-    # Fitting operation signals
-    fitStarted = pyqtSignal()  # Fitting operation started
-    fitCompleted = pyqtSignal(dict)  # Fitting completed with results
-    fitFailed = pyqtSignal(str)  # Fitting failed with error message
-    fitProgress = pyqtSignal(str)  # Fitting progress updates
-    parametersChanged = pyqtSignal(dict)  # Parameter changes
-    statisticsUpdated = pyqtSignal(dict)  # Fit statistics updated
+    # Qt signals - Controller layer (operation* prefix)
+    operationProjectLoaded = pyqtSignal(object)  # PulsarModel
+    operationProjectClosed = pyqtSignal()  # Project closed
+    operationFitStarted = pyqtSignal()  # Fitting operation started
+    operationFitCompleted = pyqtSignal(dict)  # Fitting completed with results
+    operationFitFailed = pyqtSignal(str)  # Fitting failed with error message
+    operationFitProgress = pyqtSignal(str)  # Fitting progress updates
+    operationParametersChanged = pyqtSignal(dict)  # Parameter changes
+    operationStatisticsUpdated = pyqtSignal(dict)  # Fit statistics updated
 
     def __init__(self, parent: QObject | None = None, default_backend: str = "pint") -> None:
         """Initialize the project controller.
@@ -89,7 +87,7 @@ class ProjectController(QObject):
         self._model.load(par_path, tim_path, fitter, ephem)
 
         # Emit Qt signal
-        self.projectLoaded.emit(self._model)
+        self.operationProjectLoaded.emit(self._model)
 
         return self._model
 
@@ -112,7 +110,7 @@ class ProjectController(QObject):
         self._model.load_mock_data()
 
         # Emit Qt signal
-        self.projectLoaded.emit(self._model)
+        self.operationProjectLoaded.emit(self._model)
 
         return self._model
 
@@ -122,7 +120,7 @@ class ProjectController(QObject):
             self._model.clear()
             self._model = None
             # Emit Qt signal
-            self.projectClosed.emit()
+            self.operationProjectClosed.emit()
 
     def perform_fit(self, selected_parameters: list[str], fitting_options: dict[str, Any]) -> None:
         """Perform fitting operation with selected parameters and options.
@@ -132,44 +130,44 @@ class ProjectController(QObject):
             fitting_options: Dictionary of fitting options
         """
         if not self.is_active():
-            self.fitFailed.emit("No active project to fit")
+            self.operationFitFailed.emit("No active project to fit")
             return
 
         try:
-            self.fitStarted.emit()
-            self.fitProgress.emit("Starting fit...")
+            self.operationFitStarted.emit()
+            self.operationFitProgress.emit("Starting fit...")
 
             # Perform actual fitting using PulsarModel
-            self.fitProgress.emit("Fitting parameters...")
+            self.operationFitProgress.emit("Fitting parameters...")
             fit_results = self._model.fit_model(selected_parameters, fitting_options)
 
             # Emit statistics update
             stats = fit_results.get("statistics", {})
-            self.statisticsUpdated.emit(stats)
+            self.operationStatisticsUpdated.emit(stats)
 
             # Emit parameter changes
             param_changes = fit_results.get("parameters", {})
-            self.parametersChanged.emit(param_changes)
+            self.operationParametersChanged.emit(param_changes)
 
-            self.fitProgress.emit("Fit completed successfully")
-            self.fitCompleted.emit(fit_results)
+            self.operationFitProgress.emit("Fit completed successfully")
+            self.operationFitCompleted.emit(fit_results)
 
         except Exception as e:
-            self.fitFailed.emit(f"Fitting failed: {str(e)}")
+            self.operationFitFailed.emit(f"Fitting failed: {str(e)}")
 
     def perform_refit(self) -> None:
         """Perform re-fitting with current parameters."""
         if not self.is_active():
-            self.fitFailed.emit("No active project to re-fit")
+            self.operationFitFailed.emit("No active project to re-fit")
             return
 
         if not self._model.is_fitted:
-            self.fitFailed.emit("No fit to refit")
+            self.operationFitFailed.emit("No fit to refit")
             return
 
         try:
-            self.fitStarted.emit()
-            self.fitProgress.emit("Starting re-fit...")
+            self.operationFitStarted.emit()
+            self.operationFitProgress.emit("Starting re-fit...")
 
             # Get current fitted parameters and re-fit with them
             current_params = list(self._model.get_parameter_values().keys())
@@ -177,61 +175,61 @@ class ProjectController(QObject):
 
             # Emit statistics update
             stats = fit_results.get("statistics", {})
-            self.statisticsUpdated.emit(stats)
+            self.operationStatisticsUpdated.emit(stats)
 
             # Emit parameter changes
             param_changes = fit_results.get("parameters", {})
-            self.parametersChanged.emit(param_changes)
+            self.operationParametersChanged.emit(param_changes)
 
-            self.fitProgress.emit("Re-fit completed successfully")
-            self.fitCompleted.emit(fit_results)
+            self.operationFitProgress.emit("Re-fit completed successfully")
+            self.operationFitCompleted.emit(fit_results)
 
         except Exception as e:
-            self.fitFailed.emit(f"Re-fitting failed: {str(e)}")
+            self.operationFitFailed.emit(f"Re-fitting failed: {str(e)}")
 
     def revert_fit(self) -> None:
         """Revert to pre-fit state."""
         if not self.is_active():
-            self.fitFailed.emit("No active project to revert")
+            self.operationFitFailed.emit("No active project to revert")
             return
 
         if not self._model.is_fitted:
-            self.fitFailed.emit("No fit to revert")
+            self.operationFitFailed.emit("No fit to revert")
             return
 
         try:
-            self.fitProgress.emit("Reverting to pre-fit state...")
+            self.operationFitProgress.emit("Reverting to pre-fit state...")
 
             # Use PulsarModel's revert method
             self._model.revert_to_prefit()
 
-            self.fitProgress.emit("Reverted to pre-fit state")
-            self.fitCompleted.emit({"reverted": True, "success": True})
+            self.operationFitProgress.emit("Reverted to pre-fit state")
+            self.operationFitCompleted.emit({"reverted": True, "success": True})
 
         except Exception as e:
-            self.fitFailed.emit(f"Revert failed: {str(e)}")
+            self.operationFitFailed.emit(f"Revert failed: {str(e)}")
 
     def reset_fit(self) -> None:
         """Reset fitting state."""
         if not self.is_active():
-            self.fitFailed.emit("No active project to reset")
+            self.operationFitFailed.emit("No active project to reset")
             return
 
         if not self._model.is_fitted:
-            self.fitFailed.emit("No fit to reset")
+            self.operationFitFailed.emit("No fit to reset")
             return
 
         try:
-            self.fitProgress.emit("Resetting fitting state...")
+            self.operationFitProgress.emit("Resetting fitting state...")
 
             # Use PulsarModel's reset method
             self._model.reset_to_original()
 
-            self.fitProgress.emit("Fitting state reset")
-            self.fitCompleted.emit({"reset": True, "success": True})
+            self.operationFitProgress.emit("Fitting state reset")
+            self.operationFitCompleted.emit({"reset": True, "success": True})
 
         except Exception as e:
-            self.fitFailed.emit(f"Reset failed: {str(e)}")
+            self.operationFitFailed.emit(f"Reset failed: {str(e)}")
 
     def reset(self) -> None:
         """Reset the controller to initial state."""

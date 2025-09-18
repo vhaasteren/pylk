@@ -500,16 +500,16 @@ class MainWindow(QMainWindow):
 
     def _connect_controller_signals(self) -> None:
         """Connect project controller signals to UI updates."""
-        self._project_controller.projectLoaded.connect(self._on_project_loaded)
-        self._project_controller.projectClosed.connect(self._on_project_closed)
+        self._project_controller.operationProjectLoaded.connect(self._on_project_loaded)
+        self._project_controller.operationProjectClosed.connect(self._on_project_closed)
 
         # Connect fitting operation signals
-        self._project_controller.fitStarted.connect(self._on_fit_started)
-        self._project_controller.fitCompleted.connect(self._on_fit_completed)
-        self._project_controller.fitFailed.connect(self._on_fit_failed)
-        self._project_controller.fitProgress.connect(self._on_fit_progress)
-        self._project_controller.parametersChanged.connect(self._on_parameters_changed)
-        self._project_controller.statisticsUpdated.connect(self._on_statistics_updated)
+        self._project_controller.operationFitStarted.connect(self._on_fit_started)
+        self._project_controller.operationFitCompleted.connect(self._on_fit_completed)
+        self._project_controller.operationFitFailed.connect(self._on_fit_failed)
+        self._project_controller.operationFitProgress.connect(self._on_fit_progress)
+        self._project_controller.operationParametersChanged.connect(self._on_parameters_changed)
+        self._project_controller.operationStatisticsUpdated.connect(self._on_statistics_updated)
 
         # Fitting panel signals now handled in _connect_fitting_signals()
 
@@ -551,9 +551,13 @@ class MainWindow(QMainWindow):
         # Enable save plot action
         self.act_save_plot.setEnabled(True)
 
-        # Connect to residuals changes for status updates
-        if hasattr(model, "residualsChanged"):
-            model.residualsChanged.connect(self._on_residuals_changed)
+        # Connect to model data signals for status updates
+        if hasattr(model, "dataResidualsChanged"):
+            model.dataResidualsChanged.connect(self._on_residuals_changed)
+        if hasattr(model, "dataParameterValuesChanged"):
+            model.dataParameterValuesChanged.connect(self._on_parameter_values_changed)
+        if hasattr(model, "dataModelStateChanged"):
+            model.dataModelStateChanged.connect(self._on_model_state_changed)
 
     def _show_placeholder_view(self) -> None:
         """Switch back to placeholder view."""
@@ -820,6 +824,18 @@ class MainWindow(QMainWindow):
         if hasattr(self, "results_panel"):
             self.results_panel.update_fit_statistics(statistics)
 
+    def _on_parameter_values_changed(self, parameter_values: dict[str, Any]) -> None:
+        """Handle parameter values changed signal from model."""
+        # Update UI to reflect new parameter values
+        if hasattr(self, "parameter_panel"):
+            self.parameter_panel.update_parameter_values(parameter_values)
+
+    def _on_model_state_changed(self, state: str) -> None:
+        """Handle model state changed signal from model."""
+        # Update UI to reflect model state (prefit/postfit)
+        if hasattr(self, "results_panel"):
+            self.results_panel.update_model_state(state)
+
     def _on_parameter_changed(self, parameter_name: str, is_checked: bool) -> None:
         """Handle parameter changed signal from parameter panel.
 
@@ -855,6 +871,11 @@ class MainWindow(QMainWindow):
                 self._ensure_posepoch_for_astrometry(model)
 
             logger.debug(f"Updated parameter {parameter_name}: frozen={not is_checked}")
+
+            # Mark residuals as dirty for parameter change (lazy update)
+            if hasattr(self, "canvas") and hasattr(self.canvas, "_mark_residuals_dirty"):
+                self.canvas._mark_residuals_dirty()
+                logger.debug(f"Marked residuals dirty for parameter change: {parameter_name}")
 
             # Trigger plot update to reflect parameter state change
             self._update_plot_after_parameter_change()
@@ -903,6 +924,11 @@ class MainWindow(QMainWindow):
                 f"Updated component {component_name}: frozen={not is_checked} for {len(component_params)} parameters"
             )
 
+            # Mark residuals as dirty for component change (lazy update)
+            if hasattr(self, "canvas") and hasattr(self.canvas, "_mark_residuals_dirty"):
+                self.canvas._mark_residuals_dirty()
+                logger.debug(f"Marked residuals dirty for component change: {component_name}")
+
             # Trigger plot update to reflect component state change
             self._update_plot_after_parameter_change()
 
@@ -910,8 +936,17 @@ class MainWindow(QMainWindow):
             logger.error(f"Unexpected error updating component {component_name}: {e}")
 
     def _update_plot_after_parameter_change(self) -> None:
-        """Update plot after parameter change - uses prefit residuals."""
-        self._update_plot(use_postfit=False)
+        """Update plot after parameter change - uses lazy update pattern."""
+        # Use lazy update pattern - only update if needed
+        if (
+            hasattr(self, "canvas")
+            and hasattr(self.canvas, "_update_plot_if_needed")
+            and callable(self.canvas._update_plot_if_needed)
+        ):
+            self.canvas._update_plot_if_needed()
+        else:
+            # Fallback to direct update
+            self._update_plot(use_postfit=False)
 
     def _on_fitter_changed(self, fitter_name: str) -> None:
         """Handle fitter changed signal from options bar."""

@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
 
 from pylk.core.logging_config import get_logger
 from pylk.core.models.pulsar import PulsarModel
+from pylk.core.performance_monitor import get_performance_monitor
 
 logger = get_logger(__name__)
 
@@ -34,6 +35,18 @@ class PlkView(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._model: PulsarModel | None = None
+
+        # Performance optimization: Simple state tracking flags
+        self._residuals_dirty = True
+        self._plot_dirty = True
+        self._selection_dirty = True
+
+        # Selection change tracking for performance optimization
+        self._last_selection_state = None
+
+        # Performance monitoring
+        self._perf_monitor = get_performance_monitor()
+
         self._setup_ui()
         self._setup_interaction()
 
@@ -149,19 +162,25 @@ class PlkView(QWidget):
         if self._model:
             # Disconnect from previous model
             try:
-                self._model.residualsChanged.disconnect(self.on_residuals_changed)
+                self._model.dataResidualsChanged.disconnect(self.on_residuals_changed)
             except (AttributeError, TypeError):
                 pass
 
         self._model = model
 
-        if self._model and hasattr(self._model, "residualsChanged"):
-            self._model.residualsChanged.connect(self.on_residuals_changed)
+        if self._model and hasattr(self._model, "dataResidualsChanged"):
+            self._model.dataResidualsChanged.connect(self.on_residuals_changed)
 
-        if self._model and hasattr(self._model, "selectionChanged"):
-            self._model.selectionChanged.connect(self._on_selection_changed)
+        if self._model and hasattr(self._model, "dataSelectionChanged"):
+            self._model.dataSelectionChanged.connect(self._on_selection_changed)
         else:
-            logger.debug("No selectionChanged signal available on model")
+            logger.debug("No dataSelectionChanged signal available on model")
+
+        # Reset dirty flags when setting a new model
+        if is_new_model:
+            self._residuals_dirty = True
+            self._plot_dirty = True
+            self._selection_dirty = True
 
         # If model already has residuals data, plot it immediately
         if self._model and (
@@ -170,6 +189,96 @@ class PlkView(QWidget):
         ):
             # Pass the new model flag to control zoom behavior
             self._plot_current_residuals(is_new_model=is_new_model)
+
+    def _update_residuals_if_needed(self) -> None:
+        """Update residuals only if dirty flag is set (lazy update pattern).
+
+        This follows the pintk pattern of only computing residuals when necessary.
+        """
+        if not self._residuals_dirty or not self._model:
+            return
+
+        # Mark residuals as clean before computation
+        self._residuals_dirty = False
+
+        # Time the residuals computation
+        with self._perf_monitor.time_operation("residuals_computation"):
+            # Trigger residuals computation through the model
+            if hasattr(self._model, "_pulsar") and hasattr(self._model._pulsar, "update_resids"):
+                self._model._pulsar.update_resids()
+                logger.debug("Updated residuals (lazy update)")
+            elif hasattr(self._model, "update_residuals"):
+                self._model.update_residuals()
+                logger.debug("Updated residuals via model (lazy update)")
+
+    def _mark_residuals_dirty(self) -> None:
+        """Mark residuals as needing update (called when parameters change)."""
+        self._residuals_dirty = True
+        logger.debug("Marked residuals as dirty")
+
+    def _mark_plot_dirty(self) -> None:
+        """Mark plot as needing update (called when UI interactions occur)."""
+        self._plot_dirty = True
+        logger.debug("Marked plot as dirty")
+
+    def _has_selection_changed(self) -> bool:
+        """Check if selection has actually changed (performance optimization).
+
+        Returns:
+            True if selection changed, False if unchanged
+        """
+        if not self._model or not hasattr(self._model, "selected_mask"):
+            return False
+
+        current_selection = self._model.selected_mask
+        if current_selection is None:
+            return False
+
+        # Convert to hashable format for comparison
+        current_state = (
+            tuple(current_selection)
+            if hasattr(current_selection, "__iter__")
+            else current_selection
+        )
+
+        if self._last_selection_state != current_state:
+            self._last_selection_state = current_state
+            logger.debug(
+                f"Selection changed: {np.sum(current_selection) if hasattr(current_selection, '__iter__') else 'unknown'} TOAs selected"
+            )
+            return True
+
+        return False
+
+    def _update_plot_if_needed(self) -> None:
+        """Update plot only if dirty flag is set (lazy update pattern)."""
+        if not self._plot_dirty:
+            return
+
+        # Update residuals first if needed
+        self._update_residuals_if_needed()
+
+        # Mark plot as clean
+        self._plot_dirty = False
+
+        # Time the plot update
+        with self._perf_monitor.time_operation("plot_update"):
+            # Update the plot
+            self._plot_current_residuals()
+            logger.debug("Updated plot (lazy update)")
+
+    def _update_plot_only(self) -> None:
+        """Update plot without recomputing residuals (performance optimization).
+
+        This method is called for UI interactions that don't require residuals computation,
+        such as mouse movements, zooming, or panning.
+        """
+        if not self._model:
+            return
+
+        # Just update the visual plot without touching residuals
+        self._plot_current_residuals()
+        logger.debug("Updated plot only (no residuals computation)")
 
     def _plot_current_residuals(self, is_new_model: bool = False) -> None:
         """Plot current residuals from the connected model."""
@@ -564,18 +673,27 @@ class PlkView(QWidget):
 
                     self._model.select_area(x_min_conv, x_max_conv, y_min_conv, y_max_conv)
                     self._clear_selection_rectangle()
+                    # Only mark residuals as dirty if selection actually changed
+                    if self._has_selection_changed():
+                        self._mark_residuals_dirty()
                 else:
                     # Treat as single point selection
                     logger.debug("Small drag treated as single point selection")
                     index = self._coord_to_point(event.xdata, event.ydata)
                     if index is not None:
                         self._model.toggle_selection(index)
+                        # Only mark residuals as dirty if selection actually changed
+                        if self._has_selection_changed():
+                            self._mark_residuals_dirty()
             elif self._drag_start:
                 # Single point selection
                 logger.debug("Single point selection")
                 index = self._coord_to_point(event.xdata, event.ydata)
                 if index is not None:
                     self._model.toggle_selection(index)
+                    # Only mark residuals as dirty if selection actually changed
+                    if self._has_selection_changed():
+                        self._mark_residuals_dirty()
                 else:
                     logger.debug(
                         f"Click not on a TOA, preserving current selection. Current selection: {np.sum(self._model.selected_mask) if hasattr(self._model, 'selected_mask') and self._model.selected_mask is not None else 0} TOAs"
@@ -587,7 +705,7 @@ class PlkView(QWidget):
                         and np.any(self._model.selected_mask)
                     ):
                         # Re-emit the selection signal to trigger visual update
-                        self._model.selectionChanged.emit(self._model.selected_mask)
+                        self._model.dataSelectionChanged.emit(self._model.selected_mask)
             else:
                 logger.debug("No drag_start, no selection")
 
@@ -595,7 +713,11 @@ class PlkView(QWidget):
             self._is_dragging = False
 
     def _on_motion(self, event) -> None:
-        """Handle mouse motion events."""
+        """Handle mouse motion events (performance optimized).
+
+        Mouse motion events only update visual elements and don't trigger
+        residuals computation, following pintk patterns.
+        """
         if not self._model:
             return
 
@@ -615,12 +737,12 @@ class PlkView(QWidget):
             if drag_distance > 5:  # Minimum drag distance in pixels
                 logger.debug(f"Motion - setting is_dragging=True, drag_start={self._drag_start}")
                 self._is_dragging = True
-                # Draw selection rectangle
+                # Draw selection rectangle (visual only, no computation)
                 self._draw_selection_rectangle(
                     self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
                 )
         elif self._is_dragging and event.button == 1:
-            # Continue dragging if already dragging
+            # Continue dragging if already dragging (visual only, no computation)
             self._draw_selection_rectangle(
                 self._drag_start[0], self._drag_start[1], event.xdata, event.ydata
             )

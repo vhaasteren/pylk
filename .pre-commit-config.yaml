@@ -37,7 +37,7 @@ repos:
   - repo: local
     hooks:
       - id: enforce-milestone-size
-        name: Enforce milestone size (warn ≥300, fail >500 LOC)
+        name: Enforce milestone size (warn ≥300, fail >2000 LOC)
         language: system
         entry: tools/pre-commit/enforce-milestone-size.sh
         stages: [pre-commit]

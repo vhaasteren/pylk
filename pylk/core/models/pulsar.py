@@ -51,11 +51,11 @@ class PulsarModel(QObject):
     # Class attribute for PINT availability
     PINT_AVAILABLE = PINT_AVAILABLE
 
-    # Qt signals
-    selectionChanged = pyqtSignal(np.ndarray)  # Boolean array of selected TOAs
-    residualsChanged = pyqtSignal(dict)  # Residuals data
-    modelChanged = pyqtSignal()  # Model parameters changed
-    toasChanged = pyqtSignal()  # TOA data changed
+    # Qt signals - Model layer (data* prefix)
+    dataSelectionChanged = pyqtSignal(np.ndarray)  # Boolean array of selected TOAs
+    dataResidualsChanged = pyqtSignal(dict)  # Residuals data
+    dataParameterValuesChanged = pyqtSignal(dict)  # Parameter changes with units
+    dataModelStateChanged = pyqtSignal(str)  # "prefit" or "postfit"
 
     def __init__(self, parent: QObject | None = None, backend: str = "pint") -> None:
         """Initialize the pulsar model.
@@ -339,9 +339,8 @@ class PulsarModel(QObject):
             logger.debug(f"Initialized selection mask for {self._pulsar.toas.ntoas} TOAs")
 
             # Emit Qt signals
-            self.modelChanged.emit()
-            self.toasChanged.emit()
-            self.selectionChanged.emit(self._selected_mask)
+            # Dead signals removed: modelChanged, toasChanged
+            self.dataSelectionChanged.emit(self._selected_mask)
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -384,9 +383,8 @@ class PulsarModel(QObject):
             self._fit_statistics = None
 
             # Emit Qt signals
-            self.modelChanged.emit()
-            self.toasChanged.emit()
-            self.selectionChanged.emit(self._selected_mask)
+            # Dead signals removed: modelChanged, toasChanged
+            self.dataSelectionChanged.emit(self._selected_mask)
 
             # Compute and emit residuals
             self.compute_prefit_residuals()
@@ -397,7 +395,7 @@ class PulsarModel(QObject):
             raise
 
     def compute_prefit_residuals(self) -> dict[str, Any]:
-        """Compute pre-fit residuals and emit residualsChanged signal.
+        """Compute pre-fit residuals and emit dataResidualsChanged signal.
 
         Returns:
             dict with keys: mjd, res, err, rms_us, n
@@ -411,7 +409,7 @@ class PulsarModel(QObject):
             residuals_data = self._pulsar.get_residuals_data()
 
             # Emit the residuals changed signal
-            self.residualsChanged.emit(residuals_data)
+            self.dataResidualsChanged.emit(residuals_data)
 
             logger.info(
                 f"Computed residuals: {residuals_data['n']} points, RMS = {residuals_data['rms_us']:.2f} μs"
@@ -506,7 +504,7 @@ class PulsarModel(QObject):
             return
 
         self._selected_mask = mask.astype(bool)
-        self.selectionChanged.emit(self._selected_mask)
+        self.dataSelectionChanged.emit(self._selected_mask)
         logger.debug(f"Selection updated: {np.sum(self._selected_mask)} TOAs selected")
 
     def toggle_selection(self, index: int) -> None:
@@ -525,14 +523,14 @@ class PulsarModel(QObject):
 
         self._selected_mask[index] = not self._selected_mask[index]
         # Emit Qt signal
-        self.selectionChanged.emit(self._selected_mask)
+        self.dataSelectionChanged.emit(self._selected_mask)
         logger.debug(f"TOA {index} {'selected' if self._selected_mask[index] else 'deselected'}")
 
     def clear_selection(self) -> None:
         """Clear all TOA selections."""
         if hasattr(self, "_selected_mask") and self._selected_mask is not None:
             self._selected_mask.fill(False)
-            self.selectionChanged.emit(self._selected_mask)
+            self.dataSelectionChanged.emit(self._selected_mask)
             logger.debug("All TOA selections cleared")
 
     def select_area(self, x_min: float, x_max: float, y_min: float, y_max: float) -> None:
@@ -558,7 +556,7 @@ class PulsarModel(QObject):
         # Add to existing selection
         self._selected_mask |= in_area
         # Emit Qt signal
-        self.selectionChanged.emit(self._selected_mask)
+        self.dataSelectionChanged.emit(self._selected_mask)
         logger.debug(f"Area selection: {np.sum(in_area)} TOAs added to selection")
 
     def delete_selected_toas(self) -> None:
@@ -602,9 +600,8 @@ class PulsarModel(QObject):
                 )
 
             # Emit signals
-            # Emit Qt signals
-            self.toasChanged.emit()
-            self.selectionChanged.emit(np.array([], dtype=bool))
+            # Dead signal removed: toasChanged
+            self.dataSelectionChanged.emit(np.array([], dtype=bool))
 
             logger.info(f"Deleted {len(selected_indices)} TOAs")
 
@@ -654,8 +651,8 @@ class PulsarModel(QObject):
                 )
 
             # Emit signals
-            self.toasChanged.emit()
-            self.selectionChanged.emit(np.array([], dtype=bool))
+            # Dead signal removed: toasChanged
+            self.dataSelectionChanged.emit(np.array([], dtype=bool))
 
             logger.info(f"Deleted TOA at index {index}")
 
@@ -667,10 +664,7 @@ class PulsarModel(QObject):
     # FITTING FUNCTIONALITY
     # ============================================================================
 
-    # Qt signals for fitting
-    fitCompleted = pyqtSignal(dict)  # Fit results with units
-    parameterValuesChanged = pyqtSignal(dict)  # Parameter changes with units
-    modelStateChanged = pyqtSignal(str)  # "prefit" or "postfit"
+    # Note: fitCompleted signal removed - only ProjectController should emit operationFitCompleted
 
     def fit_model(
         self, selected_parameters: list[str], fitting_options: dict[str, Any]
@@ -750,9 +744,8 @@ class PulsarModel(QObject):
             self._fit_statistics = fit_results.get("statistics", {})
 
             # Emit signals with units-preserved data
-            self.fitCompleted.emit(fit_results)
-            self.parameterValuesChanged.emit(fit_results.get("parameters", {}))
-            self.modelStateChanged.emit("postfit")
+            self.dataParameterValuesChanged.emit(fit_results.get("parameters", {}))
+            self.dataModelStateChanged.emit("postfit")
 
             return fit_results
 
@@ -889,7 +882,7 @@ class PulsarModel(QObject):
         self._fit_statistics = None
 
         # Emit signals
-        self.modelStateChanged.emit("prefit")
+        self.dataModelStateChanged.emit("prefit")
 
     def reset_to_original(self) -> None:
         """Reset to original state.
@@ -915,7 +908,7 @@ class PulsarModel(QObject):
             self._fit_statistics = None
 
         # Emit signals
-        self.modelStateChanged.emit("prefit")
+        self.dataModelStateChanged.emit("prefit")
 
     @property
     def is_fitted(self) -> bool:

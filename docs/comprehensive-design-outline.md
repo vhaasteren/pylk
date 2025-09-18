@@ -274,44 +274,69 @@ pylk/
 
 ## Qt Signal System
 
-### Signal Flow Architecture
+### Signal Architecture Overview
 
-The application uses a direct Qt signal/slot pattern for all inter-component communication:
+Pylk uses a standardized Qt signal/slot pattern with clear naming conventions and responsibility separation:
 
 ```
 User Input → GUI Widget → Core Model → Qt Signal → GUI Widget (Update)
 ```
 
-### Key Signal Connections
+### Signal Naming Conventions
 
-#### 1. Project Lifecycle Signals
+#### Standardized Naming Pattern
 ```
-ProjectController.projectLoaded → MainWindow._on_project_loaded
-ProjectController.projectClosed → MainWindow._on_project_closed
-```
-
-#### 2. Data Model Signals
-```
-PulsarModel.selectionChanged → PlkView._on_selection_changed
-PulsarModel.residualsChanged → PlkView._on_residuals_changed
-PulsarModel.modelChanged → PlkView._on_model_changed
-PulsarModel.toasChanged → PlkView._on_toas_changed
+[Layer][Category][Action][Changed/Requested/Completed/Failed]
 ```
 
-#### 3. Fitting Operation Signals
-```
-ProjectController.fitStarted → MainWindow._on_fit_started
-ProjectController.fitCompleted → MainWindow._on_fit_completed
-ProjectController.fitFailed → MainWindow._on_fit_failed
-ProjectController.statisticsUpdated → PlkFitStatsWidget.update_statistics
-```
+**Examples**:
+- `dataSelectionChanged` - Model layer, data category, selection action, changed state
+- `operationFitCompleted` - Controller layer, operation category, fit action, completed state
+- `userParameterToggled` - GUI layer, user category, parameter action, toggled state
 
-#### 4. Fitting Panel Signals
-```
-PlkFittingPanel.fitRequested → ProjectController.fit
-PlkFittingPanel.parameterChanged → ProjectController.update_parameters
-PlkActionsWidget.fitRequested → PlkFittingPanel.fitRequested
-```
+#### Signal Categories
+- **Data**: Model state changes
+- **Operation**: Business logic operations
+- **User**: User interactions
+- **System**: System events
+
+### Signal Responsibility Matrix
+
+#### Model Layer (`PulsarModel`) - `data*` prefix
+**Purpose**: Data state changes and model-specific events
+
+| Signal | Purpose | Connected To | Lifecycle |
+|--------|---------|--------------|-----------|
+| `dataSelectionChanged(np.ndarray)` | TOA selection changes | `PlkView._on_selection_changed` | Active |
+| `dataResidualsChanged(dict)` | Residuals data changes | `PlkView.on_residuals_changed` | Active |
+| `dataModelStateChanged(str)` | Model state changes | `MainWindow._on_model_state_changed` | Active |
+| `dataParameterValuesChanged(dict)` | Parameter value changes | `MainWindow._on_parameter_values_changed` | Active |
+
+#### Controller Layer (`ProjectController`) - `operation*` prefix
+**Purpose**: Business logic coordination and workflow management
+
+| Signal | Purpose | Connected To | Lifecycle |
+|--------|---------|--------------|-----------|
+| `operationProjectLoaded(object)` | Project loaded | `MainWindow._on_project_loaded` | Active |
+| `operationProjectClosed()` | Project closed | `MainWindow._on_project_closed` | Active |
+| `operationFitStarted()` | Fitting started | `MainWindow._on_fit_started` | Active |
+| `operationFitCompleted(dict)` | Fitting completed | `MainWindow._on_fit_completed` | Active |
+| `operationFitFailed(str)` | Fitting failed | `MainWindow._on_fit_failed` | Active |
+| `operationFitProgress(str)` | Fitting progress | `MainWindow._on_fit_progress` | Active |
+| `operationParametersChanged(dict)` | Parameter changes | `MainWindow._on_parameters_changed` | Active |
+| `operationStatisticsUpdated(dict)` | Statistics updated | `MainWindow._on_statistics_updated` | Active |
+
+#### GUI Layer
+**Purpose**: User interaction and UI state management
+**Signal Prefix**: `user*`
+
+| Widget | Signal | Purpose | Connected To |
+|--------|--------|---------|--------------|
+| `FittingPanel` | `userFitRequested()` | User clicked fit | `ProjectController.perform_fit` |
+| `FittingPanel` | `userParameterChanged(str, bool)` | User changed parameter | `MainWindow._on_parameter_changed` |
+| `FittingPanel` | `userComponentChanged(str, bool)` | User changed component | `MainWindow._on_component_changed` |
+| `ParameterSelectionWidget` | `userParameterToggled(str, bool)` | User toggled parameter | `FittingPanel._on_parameter_toggled` |
+| `ParameterSelectionWidget` | `userComponentToggled(str, bool)` | User toggled component | `FittingPanel._on_component_toggled` |
 
 ### Signal Connection Pattern
 
@@ -320,10 +345,41 @@ All signal connections are established in widget initialization or setup methods
 ```python
 def _connect_controller_signals(self):
     """Connect project controller signals to UI updates."""
-    self._project_controller.projectLoaded.connect(self._on_project_loaded)
-    self._project_controller.projectClosed.connect(self._on_project_closed)
-    # ... more connections
+    self._project_controller.operationProjectLoaded.connect(self._on_project_loaded)
+    self._project_controller.operationProjectClosed.connect(self._on_project_closed)
+    self._project_controller.operationFitStarted.connect(self._on_fit_started)
+    self._project_controller.operationFitCompleted.connect(self._on_fit_completed)
+    self._project_controller.operationFitFailed.connect(self._on_fit_failed)
+    self._project_controller.operationFitProgress.connect(self._on_fit_progress)
+    self._project_controller.operationParametersChanged.connect(self._on_parameters_changed)
+    self._project_controller.operationStatisticsUpdated.connect(self._on_statistics_updated)
+
+def _connect_model_signals(self, model):
+    """Connect model signals to UI updates."""
+    if hasattr(model, "dataResidualsChanged"):
+        model.dataResidualsChanged.connect(self._on_residuals_changed)
+    if hasattr(model, "dataParameterValuesChanged"):
+        model.dataParameterValuesChanged.connect(self._on_parameter_values_changed)
+    if hasattr(model, "dataModelStateChanged"):
+        model.dataModelStateChanged.connect(self._on_model_state_changed)
 ```
+
+### Signal Lifecycle Management
+
+#### Signal Creation
+- Define signals in class `__init__` method
+- Use descriptive names following naming conventions
+- Include type hints for signal parameters
+
+#### Signal Connection
+- Connect signals in dedicated setup methods
+- Use consistent connection patterns
+- Document signal connections in class docstrings
+
+#### Signal Cleanup
+- Disconnect signals in cleanup methods
+- Handle signal disconnection errors gracefully
+- Clear signal references when objects are destroyed
 
 ---
 
@@ -336,17 +392,17 @@ app.py → _parse_arguments() → _validate_file_arguments() → GuiFactory.crea
 
 ### 2. Project Loading
 ```
-User Action (File Menu) → MainWindow._on_open_par() → ProjectController.open_project() → PulsarModel.load() → PulsarModel.residualsChanged.emit() → PlkView._on_residuals_changed() → _plot_current_residuals()
+User Action (File Menu) → MainWindow._on_open_par() → ProjectController.open_project() → PulsarModel.load() → PulsarModel.dataResidualsChanged.emit() → PlkView._on_residuals_changed() → _plot_current_residuals()
 ```
 
 ### 3. User Interaction (TOA Selection)
 ```
-Mouse Click → PlkView._on_click() → PulsarModel.toggle_selection() → PulsarModel.selectionChanged.emit() → PlkView._on_selection_changed() → _update_plot_with_selection()
+Mouse Click → PlkView._on_click() → PulsarModel.toggle_selection() → PulsarModel.dataSelectionChanged.emit() → PlkView._on_selection_changed() → _update_plot_with_selection()
 ```
 
 ### 4. Fitting Workflow
 ```
-User Click (Fit Button) → PlkActionsWidget._on_fit_clicked() → PlkFittingPanel.fitRequested.emit() → ProjectController.fit() → ProjectController.fitCompleted.emit() → MainWindow._on_fit_completed() → UI Update
+User Click (Fit Button) → PlkActionsWidget._on_fit_clicked() → PlkFittingPanel.fitRequested.emit() → ProjectController.perform_fit() → ProjectController.operationFitCompleted.emit() → MainWindow._on_fit_completed() → UI Update
 ```
 
 ---
