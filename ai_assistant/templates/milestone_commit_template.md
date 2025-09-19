@@ -5,7 +5,7 @@
 ## Template Format
 
 ```
-feat(pylk): [milestone-description]
+feat([project]): [milestone-description]
 
 [Detailed description of milestone changes]
 
@@ -18,7 +18,7 @@ Validation: [validation-steps-completed]
 
 ### Required Fields
 - **Type**: Always "feat" for milestone commits
-- **Scope**: Always "pylk"
+- **Scope**: Always "[project]" (replace with actual project name)
 - **Description**: Clear, concise milestone description
 - **Body**: Detailed explanation of changes made
 - **Milestone**: Milestone number (e.g., "1.1", "2.3")
@@ -33,7 +33,7 @@ Validation: [validation-steps-completed]
 ## Example Usage
 
 ```
-feat(pylk): implement role commencement protocol updates
+feat([project]): implement role commencement protocol updates
 
 Add role commencement protocol and completion status to all roles:
 - Update all roles to use "Role Commencement Protocol" instead of "Role Transition Protocol"
@@ -42,7 +42,7 @@ Add role commencement protocol and completion status to all roles:
 - Update all templates to include completion status in milestone pause protocol
 
 Milestone: 5.1
-Files: assistant.md, reviewer.md, implementer.md, proposal_writer.md, proposal_reviewer.md, postmortem_writer.md, refactor_architect.md, commit_writer.md, feature_proposal.md, refactoring.md, bug_fix.md
+Files: assistant.md, reviewer.md,implementer.md, proposal_writer.md, proposal_reviewer.md, postmortem_writer.md, refactor_architect.md, commit_writer.md, feature_proposal.md, refactoring.md, bug_fix.md
 Validation: All role files updated with new protocol, all tests pass
 ```
 

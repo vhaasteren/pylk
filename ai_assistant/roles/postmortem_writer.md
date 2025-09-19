@@ -1,8 +1,8 @@
 ---
 title: Postmortem Writer
-version: 2025-01-27
-workflow_version: 2025-01-27
-requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
+version: 2025-09-19
+workflow_version: 2025-09-19
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../shared/common_sections.md, ../blackboard/index.md]
 outputs: [Crisp amendment, Pattern extraction, Rule updates]
 mode: both
 blackboard_updates: [architecture_notes.md]

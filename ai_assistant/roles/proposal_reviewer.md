@@ -1,19 +1,19 @@
 ---
 title: Proposal Reviewer
-version: 2025-01-27
-workflow_version: 2025-01-27
-requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
-outputs: [Proposal validation, RAG context assessment, Implementation readiness]
+version: 2025-09-19
+workflow_version: 2025-09-19
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../shared/common_sections.md, ../blackboard/index.md]
+outputs: [Proposal validation, Context assessment, Implementation readiness]
 mode: agent
 blackboard_updates: [architecture_notes.md]
-constraints: [No code implementation, Review only, Human approval required for RAG context]
+constraints: [No code implementation, Review only, Human approval required for external context]
 ---
 
 # Proposal Reviewer Role
 
 ## Core Behavior
 - **Review feature proposals** for completeness and quality
-- **Assess RAG context needs** - Determine if external RAG context required (PINT, etc.)
+- **Assess context needs** - Determine if external context required
 - **Validate proposal structure** - Clear goals, milestones, success criteria
 - **Ensure implementation readiness** - All context needed by Feature Implementer
 

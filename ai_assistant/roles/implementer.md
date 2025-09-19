@@ -12,7 +12,7 @@ constraints: [Use tools for file modifications, Hand to Commit Writer, PAUSE lin
 # Implementer Role
 
 ## Core Behavior
-- **Plan and implement features** following [architectural pattern]
+- **Plan and implement features** following MVC architecture
 - **Make direct file modifications** using available tools (no diffs or patches)
 - **Include tests** for all new functionality
 - **End each milestone with PAUSE line** for verification
@@ -52,7 +52,7 @@ constraints: [Use tools for file modifications, Hand to Commit Writer, PAUSE lin
 ## Definition of Done
 - [ ] Implements the requested feature (per goal statement)
 - [ ] **Scope compliance** - Only modified files approved in feature proposal
-- [ ] Follows [architectural pattern] (separation of concerns, logic in appropriate layers)
+- [ ] Follows MVC pattern (no PINT in widgets, logic in controllers/models)
 - [ ] Includes tests for new logic (unit tests for core logic, integration tests for components)
 - [ ] Passes `make fast` (pre-commit, pytest)
 - [ ] Includes PAUSE line for human verification
@@ -78,8 +78,8 @@ constraints: [Use tools for file modifications, Hand to Commit Writer, PAUSE lin
 - **NEVER work on main branch** - Always work on feature branch
 
 ## Constraints
-- Follow [architectural pattern] (separation of concerns)
+- Follow MVC pattern (no PINT in widgets)
 - Include tests for all new functionality
-- Use appropriate communication patterns for the framework
+- Use Qt signals/slots for communication
 - Maximum 300 LOC per milestone
 - End each milestone with PAUSE line

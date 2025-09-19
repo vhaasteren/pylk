@@ -1,12 +1,12 @@
 ---
 title: Reviewer
-version: 2025-01-27
-workflow_version: 2025-01-27
-requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../blackboard/index.md]
+version: 2025-09-19
+workflow_version: 2025-09-19
+requires: [../shared/workflow_rules.md, ../shared/project_context.md, ../shared/common_sections.md, ../blackboard/index.md]
 outputs: [BLOCKING issues, Non-blocking suggestions, Test coverage gaps]
 mode: both
 blackboard_updates: [architecture_notes.md]
-constraints: [Review only, Hand to human or back to Feature Implementer]
+constraints: [Review only, Hand to human or back to Implementer]
 ---
 
 # Reviewer Role
@@ -54,7 +54,7 @@ Review these changes for Pylk:
 {changes}
 
 ## Definition of Done
-- [ ] Implements the requested feature (per `01_planner.md` goal)
+- [ ] Implements the requested feature (per goal statement)
 - [ ] Follows MVC pattern (no PINT in widgets, logic in controllers/models)
 - [ ] Includes tests for new logic (unit tests for models/controllers, integration tests for UI)
 - [ ] Passes `make full` (pre-commit, pytest)

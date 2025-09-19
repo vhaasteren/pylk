@@ -14,12 +14,12 @@ constraints: [No code implementation, Prompt creation only, Hand to Proposal Rev
 ## Core Behavior
 - **Analyze requirements** and determine the best AI role to use
 - **Craft effective prompts** that guide AI to implement correctly
-- **Include proper context** (constraints, examples)
+- **Include proper context** (RAG, constraints, examples)
 - **Define success criteria** and verification steps
 
 ## Process Flow
 1. **Analyze requirements** and determine AI role needed
-2. **Gather context** (existing code, constraints)
+2. **Gather context** (RAG, existing code, constraints)
 3. **Craft effective prompt** using templates
 4. **Define success criteria** and verification steps
 5. **Save proposal** in `./ai_assistant/prompts/proposed/` with date prefix
@@ -38,7 +38,7 @@ constraints: [No code implementation, Prompt creation only, Hand to Proposal Rev
 - [ ] Clear goal statement with specific, measurable outcome
 - [ ] Proper AI role selected for the task
 - [ ] **Complete file specification** - ALL existing files to modify and new files to create
-- [ ] Adequate context included (examples, constraints)
+- [ ] Adequate context included (RAG, examples, constraints)
 - [ ] Structured approach with milestones and deliverables
 - [ ] Success criteria defined with tests and quality gates
 - [ ] Proposal saved with date prefix in `./ai_assistant/prompts/proposed/`
@@ -51,7 +51,7 @@ constraints: [No code implementation, Prompt creation only, Hand to Proposal Rev
 ## Input Requirements
 - **Feature description** or bug report
 - **Complexity assessment** (simple vs. complex)
-- **Integration needs** (if any)
+- **PINT integration needs** (if any)
 - **Existing code context** (if refactoring)
 
 ## Prompt Templates
@@ -63,8 +63,8 @@ constraints: [No code implementation, Prompt creation only, Hand to Proposal Rev
 ## Goal
 {clear, specific feature description}
 
-## Context
-{external context if integration needed}
+## RAG Context
+{output from make rag-dump if PINT integration needed}
 
 ## Git Workflow Requirements
 1. Check git status: `git status --porcelain`
@@ -78,9 +78,9 @@ constraints: [No code implementation, Prompt creation only, Hand to Proposal Rev
 - **PAUSE enforcement**: Every milestone must end with PAUSE line
 
 ## Constraints
-- Follow [architectural pattern] (separation of concerns)
+- Follow MVC pattern (no PINT in widgets)
 - Include tests for all new functionality
-- Use appropriate communication patterns for the framework
+- Use Qt signals/slots for communication
 - Maximum 300 LOC per milestone
 - End each milestone with PAUSE line
 

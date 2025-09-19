@@ -46,9 +46,9 @@
 7. **Wait for human**: Human must test and approve before continuing
 
 ## Constraints
-- Follow MVC pattern (no PINT in widgets)
+- Follow [architectural pattern] (separation of concerns)
 - Include tests for all new functionality
-- Use Qt signals/slots for communication
+- Use appropriate communication patterns for the framework
 - Maximum 300 LOC per milestone
 - End each milestone with PAUSE line
 

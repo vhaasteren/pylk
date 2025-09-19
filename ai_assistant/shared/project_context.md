@@ -1,7 +1,7 @@
 # Project Context
 
 **Project**: Pylk - Pulsar timing analysis tool
-**Last Updated**: 2025-09-12
+**Last Updated**: 2025-09-19
 **Status**: Active development
 
 ## Project Overview

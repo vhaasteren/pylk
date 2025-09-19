@@ -1,6 +1,6 @@
 # Workflow Rules
 
-**Version**: 2025-01-27
+**Version**: 2025-09-19
 **Status**: Active
 
 ## Core Workflow Principles
