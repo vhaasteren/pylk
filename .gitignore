@@ -16,6 +16,12 @@ state/
 *.egg-info
 *.flow.log
 
+# Julia
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+Manifest.toml
+
 
 # Editor/OS
 .DS_Store

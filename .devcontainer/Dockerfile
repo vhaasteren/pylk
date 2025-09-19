@@ -1,6 +1,6 @@
 FROM python:3.11-bookworm
 
-# Install system dependencies and PyQt6
+# Install system dependencies, PyQt6, and Julia
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     python3-pyqt6 \
     python3-pyqt6.qtsvg \
@@ -39,8 +39,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     make \
     vim \
     nano \
- && rm -rf /var/lib/apt/lists/* \
- && ln -sf /usr/bin/qmake6 /usr/bin/qmake
+    ca-certificates \
+    gnupg \
+    lsb-release \
+&& rm -rf /var/lib/apt/lists/* \
+&& ln -sf /usr/bin/qmake6 /usr/bin/qmake
 
 # Create a non-root user for development
 RUN useradd -m -s /bin/bash vscode \

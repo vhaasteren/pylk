@@ -146,7 +146,7 @@ def _validate_file_arguments(args: argparse.Namespace) -> tuple[str | None, str 
 
 def _parse_arguments(argv: list[str]) -> argparse.Namespace:
     """Parse command line arguments."""
-    parser = argparse.ArgumentParser(description="Pylk - PINT GUI")
+    parser = argparse.ArgumentParser(description="Pylk - Pulsar Timing Analysis GUI")
     parser.add_argument(
         "--version",
         action="version",
@@ -161,6 +161,14 @@ def _parse_arguments(argv: list[str]) -> argparse.Namespace:
         "--debug",
         action="store_true",
         help="Enable debug logging (default: False)",
+    )
+
+    # Backend selection
+    parser.add_argument(
+        "--backend",
+        choices=["vela", "pint", "mock"],
+        default="vela",
+        help="Backend to use (default: vela)",
     )
 
     # File loading arguments - positional (optional)
@@ -221,7 +229,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Create main window using factory
     try:
-        win = GuiFactory.create_main_window(testpulsar=testpulsar, parfile=parfile, timfile=timfile)
+        win = GuiFactory.create_main_window(
+            testpulsar=testpulsar, parfile=parfile, timfile=timfile, backend=args.backend
+        )
         win.show()
         return app.exec()
     except (ValueError, NotImplementedError) as e:

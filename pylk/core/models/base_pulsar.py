@@ -21,6 +21,27 @@ class BasePulsar(ABC):
     real-time model updates while maintaining backend independence.
     """
 
+    def __init__(
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+    ):
+        """Initialize base pulsar with status management"""
+        self._status_manager = kwargs.get("status_manager", None)
+        self._backend_name = kwargs.get("backend_name", "Unknown")
+        self._backend_type = kwargs.get("backend_type", "Unknown Backend")
+        self.load_data(par_input, tim_input, **kwargs)
+
+    @abstractmethod
+    def load_data(
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+    ) -> None:
+        """Load from any input type using duck typing"""
+        pass
+
+    def _update_backend_status(self):
+        """Update status bar with backend information - implemented in base class"""
+        if self._status_manager:
+            self._status_manager.update_backend_status(self._backend_name, self._backend_type)
+
     @property
     @abstractmethod
     def model(self) -> Any:
@@ -80,41 +101,6 @@ class BasePulsar(ABC):
 
         Returns:
             Fitter object appropriate for this backend
-        """
-        pass
-
-    @abstractmethod
-    def load_from_strings(self, par_content: str, tim_content: str) -> None:
-        """
-        Load from string content (for testing).
-
-        Args:
-            par_content: PAR file content as string
-            tim_content: TIM file content as string
-        """
-        pass
-
-    @abstractmethod
-    def load_from_files(self, par_path: Union[str, Path], tim_path: Union[str, Path]) -> None:
-        """
-        Load from files (for production).
-
-        Args:
-            par_path: Path to PAR file
-            tim_path: Path to TIM file
-        """
-        pass
-
-    @abstractmethod
-    def load_from_file_like(
-        self, par_file: Union[str, Path, StringIO], tim_file: Union[str, Path, StringIO]
-    ) -> None:
-        """
-        Load from file-like objects (strings, paths, or StringIO).
-
-        Args:
-            par_file: PAR file content (string, path, or StringIO)
-            tim_file: TIM file content (string, path, or StringIO)
         """
         pass
 

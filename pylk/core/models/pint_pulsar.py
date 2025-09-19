@@ -22,39 +22,19 @@ class PintPulsar(BasePulsar):
     """
 
     def __init__(
-        self,
-        par_content: str = None,
-        tim_content: str = None,
-        par_path: Union[str, Path] = None,
-        tim_path: Union[str, Path] = None,
-        par_file: Union[str, Path, StringIO] = None,
-        tim_file: Union[str, Path, StringIO] = None,
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
     ):
-        """
-        Initialize with string content, file paths, or file-like objects.
+        """Initialize with PINT backend"""
+        # Set backend information for status display
+        kwargs["backend_name"] = "PINT"
+        kwargs["backend_type"] = "Python Pulsar Timing Package"
 
-        Args:
-            par_content: PAR file content as string
-            tim_content: TIM file content as string
-            par_path: Path to PAR file
-            tim_path: Path to TIM file
-            par_file: PAR file content (string, path, or StringIO)
-            tim_file: TIM file content (string, path, or StringIO)
-        """
         self._model = None
         self._toas = None
         self._fitter = None
 
-        if par_content and tim_content:
-            self.load_from_strings(par_content, tim_content)
-        elif par_path and tim_path:
-            self.load_from_files(par_path, tim_path)
-        elif par_file and tim_file:
-            self.load_from_file_like(par_file, tim_file)
-        else:
-            raise ValueError(
-                "Must provide either content strings, file paths, or file-like objects"
-            )
+        # Call parent constructor which handles status manager and load_data
+        super().__init__(par_input, tim_input, **kwargs)
 
     @property
     def model(self) -> Any:
@@ -103,35 +83,43 @@ class PintPulsar(BasePulsar):
         if self._fitter is not None:
             self._fitter.resids = value
 
-    def load_from_strings(self, par_content: str, tim_content: str) -> None:
-        """Load model and TOAs from string content (PINT pattern)"""
+    def load_data(
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+    ) -> None:
+        """Simplified file loading with duck typing"""
         from io import StringIO
 
         from pint.models import get_model_and_toas
 
-        par_io = StringIO(par_content)
-        tim_io = StringIO(tim_content)
-        self._model, self._toas = get_model_and_toas(par_io, tim_io)
-        self._process_toas()  # Apply PINT's TOA processing pipeline
-        self._fitter = None  # Create on demand
+        # Detect input type and handle appropriately
+        if isinstance(par_input, str) and "\n" in par_input:
+            # String content
+            par_io = StringIO(par_input)
+            tim_io = StringIO(tim_input)
+            self._model, self._toas = get_model_and_toas(par_io, tim_io)
+        elif isinstance(par_input, (str, Path)) and "\n" not in str(par_input):
+            # File paths - direct loading
+            self._model, self._toas = get_model_and_toas(par_input, tim_input)
+        else:
+            # File-like objects
+            if hasattr(par_input, "read"):
+                par_content = par_input.read()
+            else:
+                par_content = str(par_input)
+            if hasattr(tim_input, "read"):
+                tim_content = tim_input.read()
+            else:
+                tim_content = str(tim_input)
 
-    def load_from_files(self, par_path: Union[str, Path], tim_path: Union[str, Path]) -> None:
-        """Load model and TOAs from files (PINT pattern)"""
-        from pint.models import get_model_and_toas
+            par_io = StringIO(par_content)
+            tim_io = StringIO(tim_content)
+            self._model, self._toas = get_model_and_toas(par_io, tim_io)
 
-        self._model, self._toas = get_model_and_toas(par_path, tim_path)
-        self._process_toas()  # Apply PINT's TOA processing pipeline
-        self._fitter = None  # Create on demand
+        self._process_toas()
+        self._fitter = None
 
-    def load_from_file_like(
-        self, par_file: Union[str, Path, StringIO], tim_file: Union[str, Path, StringIO]
-    ) -> None:
-        """Load model and TOAs from file-like objects (PINT pattern)"""
-        from pint.models import get_model_and_toas
-
-        self._model, self._toas = get_model_and_toas(par_file, tim_file)
-        self._process_toas()  # Apply PINT's TOA processing pipeline
-        self._fitter = None  # Create on demand
+        # Update status bar after successful loading (inherited from BasePulsar)
+        self._update_backend_status()
 
     def create_fitter(self, fitter_type: str = "auto", downhill: bool = True, **kwargs) -> Any:
         """Create PINT fitter (follows PINT patterns)"""

@@ -1,10 +1,6 @@
 {
   "name": "PINT GUI Devcontainer",
   "build": { "dockerfile": "Dockerfile" },
-
-  // Let the base image's keep-alive command run.
-  //"overrideCommand": false,
-
   "remoteUser": "vscode",
 
   "containerEnv": {
@@ -17,10 +13,11 @@
 
   // Put the project venv first on PATH (explicit, no ${PATH})
   "remoteEnv": {
-    "PATH": "/workspaces/pylk/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    "PATH": "/workspaces/pylk/.venv/julia_env/pyjuliapkg/install/bin:/workspaces/pylk/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   },
-  "postCreateCommand": "python -m venv .venv && echo '/usr/lib/python3/dist-packages' > .venv/lib/python3.11/site-packages/system-packages.pth && . .venv/bin/activate && pip install --upgrade pip && pip install --no-cache-dir qtpy astropy numpy scipy jplephem matplotlib uncertainties loguru pre-commit ruff black commitizen detect-secrets pytest pytest-qt && echo 'source /workspaces/pylk/.venv/bin/activate' >> ~/.bashrc",
-  "postStartCommand": ". .venv/bin/activate && pip install -e . && pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg && ./tools/install-pint.sh || echo 'WARNING: PINT installation failed - check tools/install-pint.sh for details'",
+  "postCreateCommand": "python -m venv .venv && echo '/usr/lib/python3/dist-packages' > .venv/lib/python3.11/site-packages/system-packages.pth && . .venv/bin/activate && pip install --upgrade pip && pip install --no-cache-dir qtpy astropy numpy scipy jplephem matplotlib uncertainties loguru pre-commit ruff black commitizen detect-secrets pytest pytest-qt juliacall && echo 'source /workspaces/pylk/.venv/bin/activate' >> ~/.bashrc",
+  "postStartCommand": ". .venv/bin/activate && pip install -e . && pip install -e ./Vela.jl && pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg && ./tools/install-pint.sh || echo 'WARNING: PINT installation failed - check tools/install-pint.sh for details' && mkdir -p /workspaces/pylk/.venv/julia_env && echo 'Installing Julia dependencies...' && /workspaces/pylk/.venv/julia_env/pyjuliapkg/install/bin/julia --project=/workspaces/pylk/.venv/julia_env -e \"using Pkg; Pkg.instantiate(); Pkg.add(\\\"PythonCall\\\"); println(\\\"PythonCall installed\\\"); Pkg.add([\\\"Distributions\\\", \\\"DoubleFloats\\\", \\\"JLSO\\\", \\\"LocalRegistry\\\", \\\"PkgVersion\\\", \\\"Unrolled\\\"]); println(\\\"Other dependencies installed\\\"); Pkg.add(url=\\\"https://github.com/abhisrkckl/GeometricUnits.jl\\\"); println(\\\"GeometricUnits installed\\\"); Pkg.develop(path=\\\"/workspaces/pylk/Vela.jl\\\"); println(\\\"Vela.jl developed\\\"); Pkg.precompile(); println(\\\"✅ Julia dependencies and Vela.jl installed!\\\")\" || echo 'WARNING: Julia dependencies and Vela.jl installation failed'",
+
 
   "customizations": {
     "vscode": {
@@ -35,7 +32,8 @@
         "redhat.vscode-yaml",
         "ms-vscode.makefile-tools",
         "github.vscode-pull-request-github",
-        "eamodio.gitlens"
+        "eamodio.gitlens",
+        "julialang.language-julia"
       ]
     }
   },
@@ -50,4 +48,3 @@
     "5000": { "label": "Web App", "onAutoForward": "notify" }
   }
 }
-

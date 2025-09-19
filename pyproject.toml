@@ -35,6 +35,9 @@ dependencies = [
     "loguru",
     "pint-pulsar",
     "qtpy",
+    # Vela.jl backend dependencies
+    "pyvela>=0.1.1",
+    "juliacall>=0.9",
 ]
 
 [project.urls]

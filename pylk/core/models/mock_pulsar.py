@@ -372,140 +372,141 @@ class MockPulsar(BasePulsar):
     agnosticism.
     """
 
-    def __init__(self, complexity: str = "simple", n_toas: int = 50):
-        """
-        Initialize mock pulsar.
+    def __init__(
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+    ):
+        """Initialize with Mock backend"""
+        # Set backend information for status display
+        kwargs["backend_name"] = "Mock"
+        kwargs["backend_type"] = "Test/Demo Backend"
 
-        Args:
-            complexity: Complexity level ("simple", "medium", "complex")
-            n_toas: Number of TOAs to generate
-        """
-        self.complexity = complexity
-        self.n_toas = n_toas
-        self._generate_mock_objects()
+        # Extract complexity and n_toas from kwargs or use defaults
+        self.complexity = kwargs.get("complexity", "simple")
+        self.n_toas = kwargs.get("n_toas", 50)
+
+        self._model = None
+        self._toas = None
+        self._fitter = None
+
+        # Call parent constructor which handles status manager and load_data
+        super().__init__(par_input, tim_input, **kwargs)
 
     @property
     def model(self) -> MockTimingModel:
         """Direct access to mock TimingModel object"""
-        return self._mock_model
+        return self._model
 
     @property
     def toas(self) -> MockTOAs:
         """Direct access to mock TOAs object"""
-        return self._mock_toas
+        return self._toas
 
     @property
     def fitter(self) -> MockFitter:
         """Direct access to mock Fitter object"""
-        return self._mock_fitter
+        return self._fitter
 
     @property
     def residuals(self) -> MockResiduals:
         """Direct access to mock Residuals object"""
-        return self._mock_residuals
+        return self._residuals
 
     @model.setter
     def model(self, value: MockTimingModel) -> None:
         """Set mock TimingModel object"""
-        self._mock_model = value
+        self._model = value
 
     @toas.setter
     def toas(self, value: MockTOAs) -> None:
         """Set mock TOAs object and update residuals to match"""
-        self._mock_toas = value
+        self._toas = value
         # Update residuals to match the new TOAs
-        self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
+        self._residuals = MockResiduals(self._toas, self._model)
 
     @fitter.setter
     def fitter(self, value: MockFitter) -> None:
         """Set mock Fitter object"""
-        self._mock_fitter = value
+        self._fitter = value
 
     @residuals.setter
     def residuals(self, value: MockResiduals) -> None:
         """Set mock Residuals object"""
-        self._mock_residuals = value
+        self._residuals = value
 
-    def _generate_mock_objects(self) -> None:
-        """Generate mock objects that mimic PINT interface"""
-        self._mock_model = MockTimingModel(complexity=self.complexity)
-        self._mock_toas = MockTOAs(n_toas=self.n_toas, complexity=self.complexity)
-        self._mock_fitter = MockFitter(self._mock_toas, self._mock_model)
-        self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
-
-    def load_from_strings(self, par_content: str, tim_content: str) -> None:
-        """Parse strings and update mock objects (for testing)"""
-        # For mock objects, we just regenerate with current settings
-        # In a real implementation, we might parse the content
-        self._generate_mock_objects()
-
-    def load_from_files(self, par_path: Union[str, Path], tim_path: Union[str, Path]) -> None:
-        """Load from files and update mock objects"""
-        # For mock objects, we just regenerate with current settings
-        # In a real implementation, we might parse the files
-        self._generate_mock_objects()
-
-    def load_from_file_like(
-        self, par_file: Union[str, Path, StringIO], tim_file: Union[str, Path, StringIO]
+    def load_data(
+        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
     ) -> None:
-        """Load from file-like objects and update mock objects"""
-        # For mock objects, we just regenerate with current settings
-        # In a real implementation, we might parse the content
-        self._generate_mock_objects()
+        """Load mock data for testing/demonstration"""
+        # Create mock model and TOAs
+        self._model = self._create_mock_model()
+        self._toas = self._create_mock_toas()
+        self._fitter = None
+        self._residuals = MockResiduals(self._toas, self._model)
+
+        # Update status bar after successful loading (inherited from BasePulsar)
+        self._update_backend_status()
+
+    def _create_mock_model(self):
+        """Create mock timing model"""
+        return MockTimingModel(complexity=self.complexity)
+
+    def _create_mock_toas(self):
+        """Create mock TOAs"""
+        return MockTOAs(n_toas=self.n_toas, complexity=self.complexity)
 
     def create_fitter(self, fitter_type: str = "auto", **kwargs) -> MockFitter:
         """Create mock fitter"""
-        self._mock_fitter = MockFitter(self._mock_toas, self._mock_model)
-        return self._mock_fitter
+        self._fitter = MockFitter(self._toas, self._model)
+        return self._fitter
 
     def delete_toa(self, index: int) -> None:
         """Delete a TOA by index"""
-        if index < 0 or index >= self._mock_toas.n_toas:
+        if index < 0 or index >= self._toas.n_toas:
             raise IndexError(f"TOA index {index} out of range")
 
         # Create a mask to exclude the TOA at the given index
-        mask = np.ones(self._mock_toas.n_toas, dtype=bool)
+        mask = np.ones(self._toas.n_toas, dtype=bool)
         mask[index] = False
 
         # Filter TOAs
-        self._mock_toas = self._mock_toas.filter_toas(mask)
+        self._toas = self._toas.filter_toas(mask)
 
         # Update residuals to match the new TOAs
-        self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
+        self._residuals = MockResiduals(self._toas, self._model)
 
     def get_mock_info(self) -> Dict[str, Any]:
         """Get information about the mock pulsar"""
         return {
             "complexity": self.complexity,
             "n_toas": self.n_toas,
-            "parameters": list(self._mock_model.params),
-            "free_parameters": list(self._mock_model.free_params),
-            "observatories": list(self._mock_toas.observatories),
-            "is_wideband": self._mock_toas.is_wideband(),
-            "chi2": self._mock_residuals.chi2,
-            "reduced_chi2": self._mock_residuals.reduced_chi2,
-            "dof": self._mock_residuals.dof,
+            "parameters": list(self._model.params),
+            "free_parameters": list(self._model.free_params),
+            "observatories": list(self._toas.observatories),
+            "is_wideband": self._toas.is_wideband(),
+            "chi2": self._residuals.chi2,
+            "reduced_chi2": self._residuals.reduced_chi2,
+            "dof": self._residuals.dof,
         }
 
     def get_parameter_values(self) -> Dict[str, Any]:
         """Get all parameter values with units preserved."""
         params = {}
-        for param_name in self._mock_model.params:
+        for param_name in self._model.params:
             params[param_name] = self.get_parameter_value(param_name)
         return params
 
     def update_parameter_states(self, selected_parameters: List[str]) -> None:
         """Update parameter states (frozen/unfrozen)."""
-        self._mock_model.free_params = selected_parameters
+        self._model.free_params = selected_parameters
 
     def compute_residuals(self) -> Dict[str, Any]:
         """Compute residuals with units preserved."""
         # Create residuals if they don't exist
-        if not hasattr(self, "_mock_residuals") or self._mock_residuals is None:
-            self._mock_residuals = MockResiduals(self._mock_toas, self._mock_model)
+        if not hasattr(self, "_residuals") or self._residuals is None:
+            self._residuals = MockResiduals(self._toas, self._model)
 
         return {
-            "mjd": self._mock_toas.get_mjds(),  # Get MJDs from TOAs
-            "res": self._mock_residuals.time_resids,  # Use time_resids as residuals
-            "err": self._mock_toas.get_errors(),  # Get errors from TOAs
+            "mjd": self._toas.get_mjds(),  # Get MJDs from TOAs
+            "res": self._residuals.time_resids,  # Use time_resids as residuals
+            "err": self._toas.get_errors(),  # Get errors from TOAs
         }
