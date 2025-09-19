@@ -970,7 +970,17 @@ best_chi2 = result.fun
 - [ ] Status bar updates for all backends (Vela.jl, PINT, Mock)
 - [ ] Unit tests for core functionality
 
-### Phase 2: Enhanced Features (Weeks 7-12)
+### Phase 1.5: Critical Bug Fixes and Units Refactoring (Weeks 6-8)
+- [ ] **CRITICAL**: Fix PEPOCH data type bug causing ufunc 'add' error
+- [ ] **CRITICAL**: Complete PEPOCH offset implementation for absolute MJD values
+- [ ] **HIGH**: Comprehensive units handling refactoring across entire Vela.jl backend
+- [ ] **HIGH**: Eliminate all manual unit stripping (.value) in GUI layer
+- [ ] **HIGH**: Fix residuals computation over-engineering
+- [ ] **MEDIUM**: Consistent unit propagation in fitter methods
+- [ ] **MEDIUM**: Update unit tests to expect proper Astropy units
+- [ ] **LOW**: Add comprehensive unit propagation tests
+
+### Phase 2: Enhanced Features (Weeks 9-14)
 - [ ] Parameter setting implementation (SOLVED - using Vela.jl's read_params function)
 - [ ] WLS progress monitoring and visualization
 - [ ] Basic GUI integration (backend selection widget)
@@ -978,7 +988,7 @@ best_chi2 = result.fun
 - [ ] Integration tests with real data
 - [ ] Command-line help and documentation updates
 
-### Phase 3: Polish and Optimization (Weeks 13-18)
+### Phase 3: Polish and Optimization (Weeks 15-20)
 - [ ] Performance optimization and memory management
 - [ ] Advanced WLS features (convergence diagnostics, etc.)
 - [ ] Custom priors and noise model configuration
@@ -1091,3 +1101,250 @@ The integration of Vela.jl as the **default backend** for pylk represents a sign
 8. **Removed Backward Compatibility**: Eliminated all backward compatibility methods for elegance and minimalism
 9. **Updated BasePulsar Interface**: Simplified interface to use single `load_data()` method
 10. **Code Cleanup**: Removed all clutter and unnecessary complexity
+
+## CRITICAL TODO LIST - Current Implementation Issues
+
+### 🚨 IMMEDIATE CRITICAL BUGS
+
+#### Bug 1: PEPOCH Data Type Error (BLOCKING)
+**Error**: `ufunc 'add' did not contain a loop with signature matching types (dtype('float64'), dtype('<U22')) -> None`
+
+**Location**: `pylk/core/models/vela_pulsar.py:893`
+```python
+mjd_values_absolute = mjd_values_relative + pepoch_days
+```
+
+**Root Cause**: `pepoch_days` is a string instead of float
+**Fix Required**:
+```python
+# Current (BROKEN):
+pepoch_days = pepoch_quantity.value  # This returns a string!
+
+# Fixed:
+pepoch_days = float(pepoch_quantity.value)  # Convert to float
+# OR better:
+pepoch_days = pepoch_quantity.value  # Should already be float, investigate why it's string
+```
+
+**Priority**: CRITICAL - Blocks all Vela.jl usage
+**Estimated Fix Time**: 30 minutes
+
+#### Bug 2: PEPOCH Offset Implementation Status
+**Current Status**: Partially implemented but broken due to Bug 1
+**Location**: `pylk/core/models/vela_pulsar.py:874-905`
+
+**Analysis**:
+- ✅ **Correctly identified**: Vela.jl MJD values are PEPOCH-subtracted
+- ✅ **Correct approach**: Add PEPOCH offset to get absolute MJDs
+- ❌ **Implementation broken**: Data type error prevents execution
+- ✅ **Unit handling**: Proper Astropy units used
+
+**Fix Required**: Fix Bug 1 first, then verify PEPOCH offset works correctly
+**Priority**: CRITICAL - Required for correct MJD display
+**Estimated Fix Time**: 1 hour (including testing)
+
+### 🔧 HIGH PRIORITY UNITS REFACTORING
+
+#### Issue 1: GUI Layer Unit Stripping (CRITICAL UNITS VIOLATION)
+**Location**: `pylk/gui/qt/widgets/plk_view.py`
+**Lines**: 320, 416, 422, 428, 1051, 1055, 1159, 1165, 675-676
+
+**Current Violations**:
+```python
+# ❌ WRONG: Manual unit stripping
+if hasattr(res, "to"):
+    res_vals = res.to(u.us).value  # Strips units!
+else:
+    res_vals = res
+
+# ❌ WRONG: Manual unit conversion
+y_min_conv = (y_min * u.us).to(u.s)
+```
+
+**Required Fixes**:
+```python
+# ✅ CORRECT: Preserve units
+if hasattr(res, "to"):
+    res_vals = res.to(u.us)  # Keep units!
+    # Let matplotlib handle the units
+
+# ✅ CORRECT: Use Astropy unit arithmetic
+y_min_conv = y_min * u.us  # Let Astropy handle conversion
+```
+
+**Files to Fix**:
+- `pylk/gui/qt/widgets/plk_view.py` (8 locations)
+- All plotting methods
+- All selection/zoom methods
+
+**Priority**: HIGH - Violates units propagation principle
+**Estimated Fix Time**: 4-6 hours
+
+#### Issue 2: Residuals Computation Over-Engineering (HIGH UNITS VIOLATION)
+**Location**: `pylk/core/models/vela_pulsar.py:826-831`
+
+**Current Over-Engineering**:
+```python
+# ❌ WRONG: Unnecessary unit conversions
+res_us = data["res"].to(u.us)  # Convert to microseconds
+rms_us = np.sqrt(np.mean(res_us**2))  # Calculate RMS
+data["rms_us"] = rms_us  # Keep as Quantity
+data["res"] = data["res"].to(u.s)  # Convert back to seconds
+```
+
+**Required Fix**:
+```python
+# ✅ CORRECT: Simple and elegant
+if len(data["res"]) > 0:
+    # Calculate RMS directly in seconds, then convert to microseconds
+    rms_s = np.sqrt(np.mean(data["res"]**2))
+    data["rms_us"] = rms_s.to(u.us)  # Convert to microseconds
+```
+
+**Priority**: HIGH - Over-engineered and violates units principle
+**Estimated Fix Time**: 1 hour
+
+#### Issue 3: Fitter Unit Propagation Inconsistency (MEDIUM UNITS VIOLATION)
+**Location**: `pylk/core/models/vela_pulsar.py:625-627`
+
+**Current Inconsistency**:
+```python
+# ⚠️ INCONSISTENT: Manual scaling without units
+param_values[param_name] = (
+    current_params[i] * self._spnta.scale_factors[i]
+)
+```
+
+**Required Fix**:
+```python
+# ✅ CORRECT: Use existing unit conversion method
+param_values[param_name] = self._convert_from_internal_units(
+    current_params[i],
+    self._spnta.param_units[i],
+    self._spnta.scale_factors[i]
+)
+```
+
+**Priority**: MEDIUM - Inconsistent with rest of codebase
+**Estimated Fix Time**: 30 minutes
+
+### 📋 DETAILED UNITS STRATEGY IMPLEMENTATION
+
+#### Phase 1: Backend Layer Units Fixes (Week 6)
+1. **Fix PEPOCH Data Type Bug** (30 min)
+   - Investigate why `pepoch_quantity.value` returns string
+   - Add proper type conversion: `float(pepoch_quantity.value)`
+   - Test with real data
+
+2. **Verify PEPOCH Offset Implementation** (1 hour)
+   - Test MJD values match PINT absolute MJDs
+   - Verify unit propagation through entire chain
+   - Add unit tests for MJD conversion
+
+3. **Fix Residuals RMS Calculation** (1 hour)
+   - Replace over-engineered unit conversions
+   - Use direct RMS calculation in seconds
+   - Convert to microseconds only for display
+
+4. **Fix Fitter Unit Propagation** (30 min)
+   - Use `_convert_from_internal_units` consistently
+   - Remove manual scaling without units
+   - Test parameter value retrieval
+
+#### Phase 2: GUI Layer Units Refactoring (Week 7)
+1. **Eliminate Unit Stripping in Plotting** (3 hours)
+   - Fix all `.value` calls in `plk_view.py`
+   - Let matplotlib handle units natively
+   - Update error bar plotting methods
+
+2. **Fix Selection and Zoom Logic** (2 hours)
+   - Update distance calculations to work with units
+   - Fix coordinate extraction for mouse interactions
+   - Preserve units in all GUI operations
+
+3. **Update Status Display** (1 hour)
+   - Ensure status bar shows proper units
+   - Fix backend status updates
+   - Test with all backends
+
+#### Phase 3: Testing and Validation (Week 8)
+1. **Update Unit Tests** (2 hours)
+   - Fix existing tests to expect proper units
+   - Add comprehensive unit propagation tests
+   - Test edge cases and error conditions
+
+2. **Integration Testing** (2 hours)
+   - Test with real PINT and Vela.jl data
+   - Verify units consistency across backends
+   - Test GUI functionality with units
+
+3. **Performance Testing** (1 hour)
+   - Ensure units don't impact performance
+   - Test with large datasets
+   - Verify memory usage
+
+### 🔍 ROOT CAUSE ANALYSIS
+
+#### Why Units Are Being Stripped
+1. **GUI Assumption**: Code assumes matplotlib needs plain arrays
+2. **Legacy Pattern**: Copy-pasted from old code without units
+3. **Over-Engineering**: Unnecessary conversions for simple operations
+4. **Inconsistent Philosophy**: Mix of Astropy units and plain arrays
+
+#### Why PEPOCH Bug Occurred
+1. **Type Assumption**: Assumed `astropy.time.Time.value` returns float
+2. **Missing Validation**: No type checking before arithmetic
+3. **Insufficient Testing**: Not tested with real data before deployment
+
+### 🎯 SUCCESS CRITERIA
+
+#### Units Propagation Success
+- [ ] **Zero `.value` calls** in GUI layer (except for display purposes)
+- [ ] **Consistent Astropy units** throughout entire Vela.jl backend
+- [ ] **No manual unit conversions** except where absolutely necessary
+- [ ] **All tests pass** with proper unit expectations
+- [ ] **Performance maintained** or improved
+
+#### PEPOCH Fix Success
+- [ ] **Vela.jl MJD values** match PINT absolute MJDs within 1e-6 days
+- [ ] **No data type errors** when adding PEPOCH offset
+- [ ] **Proper unit propagation** from Vela.jl to GUI
+- [ ] **Zoom functionality** works correctly with absolute MJDs
+
+### 📝 IMPLEMENTATION NOTES
+
+#### Defensive Programming
+- Add type checking for PEPOCH value extraction
+- Add unit validation in critical paths
+- Add comprehensive error handling for unit operations
+
+#### Testing Strategy
+- Test with multiple par/tim file combinations
+- Test edge cases (missing PEPOCH, invalid units)
+- Test performance with large datasets
+- Test GUI interactions with units preserved
+
+#### Code Quality
+- Follow existing pylk patterns
+- Maintain backward compatibility where possible
+- Add comprehensive documentation
+- Ensure elegant, maintainable code
+
+### 🚀 NEXT STEPS
+
+1. **IMMEDIATE** (Next session):
+   - Fix PEPOCH data type bug (30 min)
+   - Test Vela.jl startup (15 min)
+   - Verify MJD values are correct (15 min)
+
+2. **SHORT TERM** (This week):
+   - Complete units refactoring (8 hours)
+   - Update all tests (2 hours)
+   - Integration testing (2 hours)
+
+3. **MEDIUM TERM** (Next week):
+   - Performance optimization
+   - Advanced features
+   - Documentation updates
+
+This comprehensive TODO list addresses all current issues and provides a clear path forward for completing the Vela.jl backend integration with proper units handling.

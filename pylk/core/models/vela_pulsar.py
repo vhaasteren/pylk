@@ -622,8 +622,11 @@ class VelaPulsar(BasePulsar):
                         current_params = vl.read_param_values_to_vector(self._spnta.pulsar.model)
                         param_values = {}
                         for i, param_name in enumerate(self._spnta.param_names):
-                            param_values[param_name] = (
-                                current_params[i] * self._spnta.scale_factors[i]
+                            # Convert from internal units to common units using scale factors
+                            param_value = current_params[i] / self._spnta.scale_factors[i]
+                            # Convert to Astropy Quantity with proper units
+                            param_values[param_name] = param_value * u.Unit(
+                                self._spnta.param_units[i]
                             )
                         return param_values
                     except Exception:
@@ -818,17 +821,13 @@ class VelaPulsar(BasePulsar):
                     data["chi2"] = 0.0
                     data["dof"] = 0
 
-                # Calculate RMS in microseconds - preserve units
+                # Calculate RMS in microseconds - simple and elegant
                 if len(data["res"]) > 0:
                     import numpy as np
 
-                    # Convert residuals to microseconds for RMS calculation
-                    res_us = data["res"].to(u.us)  # Convert seconds to microseconds
-                    rms_us = np.sqrt(np.mean(res_us**2))
-                    data["rms_us"] = rms_us  # Keep as Quantity with units
-
-                    # Ensure residuals are in seconds for the interface
-                    data["res"] = data["res"].to(u.s)  # Convert back to seconds
+                    # Calculate RMS directly in seconds, then convert to microseconds
+                    rms_s = np.sqrt(np.mean(data["res"] ** 2))
+                    data["rms_us"] = rms_s.to(u.us)  # Convert to microseconds
                 else:
                     data["rms_us"] = 0.0 * u.us  # Default with units
 
@@ -880,14 +879,26 @@ class VelaPulsar(BasePulsar):
             # Convert to proper units
             res_quantity = res_values * u.s
 
-            # Get MJD values from TOAs
-            mjd_values = self._spnta.mjds
+            # Get MJD values from TOAs (these are PEPOCH-subtracted)
+            mjd_values_relative = self._spnta.mjds  # numpy array, no units
+
+            # Get PEPOCH from PINT model (preserves units)
+            pepoch_quantity = self._spnta.model_pint["PEPOCH"].quantity  # astropy.time.Time
+
+            # Convert PEPOCH to days (defensive unit handling)
+            pepoch_days = float(pepoch_quantity.value)  # Extract value in days
+
+            # Add PEPOCH offset to get absolute MJDs (defensive arithmetic)
+            mjd_values_absolute = mjd_values_relative + pepoch_days
+
+            # Convert to Astropy Quantity with proper units
+            mjd_quantity = mjd_values_absolute * u.d
 
             # Get error values
             err_values = self._spnta.scaled_toa_unceritainties(self._spnta.maxpost_params)
 
             return {
-                "mjd": mjd_values * u.d,  # MJDs in days
+                "mjd": mjd_quantity,  # Absolute MJDs in days
                 "res": res_quantity,  # Residuals in seconds
                 "err": err_values * u.s,  # Errors in seconds
             }

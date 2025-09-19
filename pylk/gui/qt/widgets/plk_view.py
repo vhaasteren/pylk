@@ -44,6 +44,11 @@ class PlkView(QWidget):
         # Selection change tracking for performance optimization
         self._last_selection_state = None
 
+        # Zoom state management
+        self._has_meaningful_zoom = False
+        self._stored_xlim = None
+        self._stored_ylim = None
+
         # Performance monitoring
         self._perf_monitor = get_performance_monitor()
 
@@ -185,6 +190,10 @@ class PlkView(QWidget):
             self._residuals_dirty = True
             self._plot_dirty = True
             self._selection_dirty = True
+            # Reset zoom state for new model
+            self._has_meaningful_zoom = False
+            self._stored_xlim = None
+            self._stored_ylim = None
 
         # If model already has residuals data, plot it immediately
         if self._model and (
@@ -391,17 +400,12 @@ class PlkView(QWidget):
             # Check if this is a new model - if so, don't preserve zoom
             is_new_model = payload.get("is_new_model", False)
 
-            # Preserve zoom limits only if there's meaningful data plotted AND it's not a new model
-            xlim = self._ax.get_xlim()
-            ylim = self._ax.get_ylim()
-            # Check if we have meaningful zoom by looking at the current limits
-            # Don't check for lines/collections since we're about to clear them
-            has_meaningful_zoom = (
-                not is_new_model
-                and not (xlim == (0.0, 1.0) and ylim == (0.0, 1.0))
-                and xlim[0] != xlim[1]
-                and ylim[0] != ylim[1]
-            )
+            # Use stored zoom state instead of recalculating
+            if self._has_meaningful_zoom and not is_new_model:
+                xlim = self._stored_xlim
+                ylim = self._stored_ylim
+            else:
+                xlim = ylim = None
 
             # Clear previous plot
             self._ax.clear()
@@ -448,7 +452,7 @@ class PlkView(QWidget):
             self._ax.legend()
 
             # Restore zoom limits only if there was meaningful zoom
-            if has_meaningful_zoom:
+            if xlim is not None and ylim is not None:
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
 
@@ -863,9 +867,10 @@ Mouse Controls:
             self._model.clear_selection()
             # Reset selection should also recompute residuals and reset zoom
             if hasattr(self._model, "compute_prefit_residuals"):
-                # Force auto-scaling by temporarily clearing the stored zoom state
-                self._has_existing_data = False
+                # Force auto-scaling by clearing the stored zoom state
                 self._has_meaningful_zoom = False
+                self._stored_xlim = None
+                self._stored_ylim = None
                 residuals = self._model.compute_prefit_residuals()
                 if residuals:
                     # Clear plot and redraw with auto-scaling to reset zoom
@@ -895,6 +900,12 @@ Mouse Controls:
 
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
+
+            # Update stored zoom state
+            self._has_meaningful_zoom = True
+            self._stored_xlim = self._ax.get_xlim()
+            self._stored_ylim = self._ax.get_ylim()
+
             # Only redraw, don't trigger full plot update
             self._canvas.draw()
 
@@ -914,6 +925,12 @@ Mouse Controls:
 
             self._ax.set_xlim(x_center - x_range / 2, x_center + x_range / 2)
             self._ax.set_ylim(y_center - y_range / 2, y_center + y_range / 2)
+
+            # Update stored zoom state
+            self._has_meaningful_zoom = True
+            self._stored_xlim = self._ax.get_xlim()
+            self._stored_ylim = self._ax.get_ylim()
+
             # Only redraw, don't trigger full plot update
             self._canvas.draw()
 
@@ -923,6 +940,12 @@ Mouse Controls:
         if self._ax:
             self._ax.relim()
             self._ax.autoscale()
+
+            # Reset stored zoom state
+            self._has_meaningful_zoom = False
+            self._stored_xlim = None
+            self._stored_ylim = None
+
             self._canvas.draw()
 
     def _on_scroll(self, event) -> None:
@@ -1092,14 +1115,14 @@ Mouse Controls:
             return
 
         try:
-            # Preserve current zoom limits before clearing
-            xlim = self._ax.get_xlim()
-            ylim = self._ax.get_ylim()
-            # Only preserve zoom if the limits are not the default (0,1) range
-            has_meaningful_zoom = not (xlim == (0.0, 1.0) and ylim == (0.0, 1.0))
-            logger.debug(
-                f"Has meaningful zoom: {has_meaningful_zoom}, limits - x: {xlim}, y: {ylim}"
-            )
+            # Use stored zoom state instead of recalculating
+            if self._has_meaningful_zoom:
+                xlim = self._stored_xlim
+                ylim = self._stored_ylim
+                logger.debug(f"Using stored zoom: x={xlim}, y={ylim}")
+            else:
+                xlim = ylim = None
+                logger.debug("No stored zoom state, will auto-scale")
 
             # Clear the current plot
             self._ax.clear()
@@ -1181,7 +1204,7 @@ Mouse Controls:
                 self._ax.legend()
 
             # Restore zoom limits only if there was meaningful zoom
-            if has_meaningful_zoom:
+            if xlim is not None and ylim is not None:
                 self._ax.set_xlim(xlim)
                 self._ax.set_ylim(ylim)
 
