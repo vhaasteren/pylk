@@ -163,6 +163,7 @@ class PlkView(QWidget):
             # Disconnect from previous model
             try:
                 self._model.dataResidualsChanged.disconnect(self.on_residuals_changed)
+                self._model.dataPlotRescaleRequested.disconnect(self._rescale_plot)
             except (AttributeError, TypeError):
                 pass
 
@@ -170,6 +171,9 @@ class PlkView(QWidget):
 
         if self._model and hasattr(self._model, "dataResidualsChanged"):
             self._model.dataResidualsChanged.connect(self.on_residuals_changed)
+
+        if self._model and hasattr(self._model, "dataPlotRescaleRequested"):
+            self._model.dataPlotRescaleRequested.connect(self._rescale_plot)
 
         if self._model and hasattr(self._model, "dataSelectionChanged"):
             self._model.dataSelectionChanged.connect(self._on_selection_changed)
@@ -456,6 +460,9 @@ class PlkView(QWidget):
             self.setFocusToCanvas()
 
             logger.info(f"Updated plot with {n} residuals, RMS = {rms_us:.2f} μs")
+
+            # Cache the residuals data for future use
+            self._cached_residuals = payload
 
         except Exception as e:
             logger.error(f"Failed to update plot: {e}", exc_info=True)

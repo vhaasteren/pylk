@@ -565,6 +565,10 @@ class MainWindow(QMainWindow):
         if hasattr(model, "dataModelStateChanged"):
             model.dataModelStateChanged.connect(self._on_model_state_changed)
 
+        # Compute and emit residuals after signal connections are made
+        # This ensures PlkView receives the signal and displays residuals immediately
+        model.compute_prefit_residuals()
+
     def _show_placeholder_view(self) -> None:
         """Switch back to placeholder view."""
         # Only show empty plot if no project is loaded
@@ -832,15 +836,15 @@ class MainWindow(QMainWindow):
 
     def _on_parameter_values_changed(self, parameter_values: dict[str, Any]) -> None:
         """Handle parameter values changed signal from model."""
-        # Update UI to reflect new parameter values
-        if hasattr(self, "parameter_panel"):
-            self.parameter_panel.update_parameter_values(parameter_values)
+        # Parameter values are displayed in the results panel via parameter changes
+        # No direct UI update needed here as the parameter_panel is for selection, not display
+        pass
 
     def _on_model_state_changed(self, state: str) -> None:
         """Handle model state changed signal from model."""
-        # Update UI to reflect model state (prefit/postfit)
-        if hasattr(self, "results_panel"):
-            self.results_panel.update_model_state(state)
+        # Model state changes are handled by the plot updates and statistics
+        # No direct UI update needed here as the results panel doesn't track model state
+        pass
 
     def _on_parameter_changed(self, parameter_name: str, is_checked: bool) -> None:
         """Handle parameter changed signal from parameter panel.

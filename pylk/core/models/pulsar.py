@@ -57,6 +57,7 @@ class PulsarModel(QObject):
     dataResidualsChanged = pyqtSignal(dict)  # Residuals data
     dataParameterValuesChanged = pyqtSignal(dict)  # Parameter changes with units
     dataModelStateChanged = pyqtSignal(str)  # "prefit" or "postfit"
+    dataPlotRescaleRequested = pyqtSignal()  # Request to auto-rescale plot after fitting
 
     def __init__(self, parent: QObject | None = None, backend: str = "pint") -> None:
         """Initialize the pulsar model.
@@ -345,8 +346,8 @@ class PulsarModel(QObject):
             # Dead signals removed: modelChanged, toasChanged
             self.dataSelectionChanged.emit(self._selected_mask)
 
-            # Compute and emit residuals
-            self.compute_prefit_residuals()
+            # Note: Residuals computation moved to after signal connections are made
+            # This ensures the signal is emitted after PlkView is connected
 
         except Exception as e:
             logger.error(f"Failed to load project: {e}", exc_info=True)
@@ -692,7 +693,7 @@ class PulsarModel(QObject):
             raise RuntimeError("No backend available for fitting")
 
         # Validate backend type
-        if self._backend_type not in ["pint", "mock"]:
+        if self._backend_type not in ["pint", "mock", "vela"]:
             raise ValueError("Invalid backend")
 
         # Validate parameters
@@ -750,10 +751,16 @@ class PulsarModel(QObject):
             self.dataParameterValuesChanged.emit(fit_results.get("parameters", {}))
             self.dataModelStateChanged.emit("postfit")
 
+            # Emit residuals data and request auto-rescale
+            self.dataResidualsChanged.emit(fit_results.get("residuals", {}))
+            self.dataPlotRescaleRequested.emit()
+
             return fit_results
 
         except Exception as e:
-            logger.error(f"Fitting failed: {e}", exc_info=True)
+            logger.error(
+                f"Fitting failed: {str(e).replace('{', '{{').replace('}', '}}')}", exc_info=True
+            )
             raise
 
     def get_postfit_residuals(self) -> dict[str, Any]:
