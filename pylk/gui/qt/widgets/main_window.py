@@ -38,16 +38,22 @@ logger = logging.getLogger(__name__)
 
 class MainWindow(QMainWindow):
     def __init__(
-        self, testpulsar: bool = False, parfile: str | None = None, timfile: str | None = None
+        self,
+        testpulsar: bool = False,
+        parfile: str | None = None,
+        timfile: str | None = None,
+        backend: str = "vela",
     ) -> None:
         super().__init__()
         self.setWindowTitle("Pylk")
         self._par_path: str | None = None
         self._tim_path: str | None = None
         self._testpulsar: bool = testpulsar
+        self._backend: str = backend
 
-        # Initialize controller directly
-        self._project_controller = ProjectController(self)
+        # Initialize controller with specified backend (unless testpulsar is used)
+        # When testpulsar is used, the backend will be overridden to "mock" in open_mock_project()
+        self._project_controller = ProjectController(self, default_backend=backend)
         self._connect_controller_signals()
 
         # Set minimum window size (matching pintk)

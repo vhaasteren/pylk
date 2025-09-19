@@ -14,6 +14,7 @@ from ..logging_config import get_logger
 from .base_pulsar import BasePulsar
 from .mock_pulsar import MockPulsar
 from .pint_pulsar import PintPulsar
+from .vela_pulsar import VelaPulsar
 
 logger = get_logger(__name__)
 
@@ -62,7 +63,7 @@ class PulsarModel(QObject):
 
         Args:
             parent: Optional parent QObject
-            backend: Backend type ("pint" or "mock")
+            backend: Backend type ("pint", "mock", or "vela")
 
         Raises:
             ValueError: If backend type is invalid
@@ -70,8 +71,8 @@ class PulsarModel(QObject):
         super().__init__(parent)
 
         # Validate backend type
-        if backend not in ["pint", "mock"]:
-            raise ValueError(f"Invalid backend type: {backend}. Must be 'pint' or 'mock'")
+        if backend not in ["pint", "mock", "vela"]:
+            raise ValueError(f"Invalid backend type: {backend}. Must be 'pint', 'mock', or 'vela'")
 
         self._backend_type = backend
         self._pulsar: BasePulsar | None = None
@@ -321,6 +322,8 @@ class PulsarModel(QObject):
             # Create backend-specific pulsar
             if self._backend_type == "pint":
                 self._pulsar = PintPulsar(par_path_str, tim_path_str)
+            elif self._backend_type == "vela":
+                self._pulsar = VelaPulsar(par_path_str, tim_path_str)
             elif self._backend_type == "mock":
                 raise ValueError(
                     "Mock backend cannot load from files - use load_mock_data() instead"

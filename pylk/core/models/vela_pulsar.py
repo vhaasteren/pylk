@@ -28,8 +28,7 @@ class VelaPulsar(BasePulsar):
     units preservation.
 
     Key Features:
-    - Parameter caching for improved performance
-    - Lazy model updates to avoid unnecessary Vela.jl calls
+    - Direct parameter access via maxpost_params for simplicity
     - Comprehensive error handling with recovery suggestions
     - Full units preservation throughout all operations
     - WLS (Weighted Least Squares) fitting capabilities
@@ -58,9 +57,7 @@ class VelaPulsar(BasePulsar):
         self._fitter = None
         self._residuals = None
 
-        # Parameter management
-        self._param_cache = {}  # Cache for parameter values
-        self._model_dirty = False  # Track if model needs updating
+        # Parameter management - direct access to maxpost_params
 
         # Call parent constructor which handles status manager and load_data
         super().__init__(par_file, tim_file, **kwargs)
@@ -68,8 +65,6 @@ class VelaPulsar(BasePulsar):
     def _validate_parameter_exists(self, param_name: str, value: Any = None) -> None:
         """
         Validate parameter exists in Vela.jl model.
-
-        Overrides BasePulsar method to check against SPNTA parameter names.
 
         Args:
             param_name: Name of the parameter to validate
@@ -83,13 +78,14 @@ class VelaPulsar(BasePulsar):
                 "Vela.jl model not loaded", param_name=param_name, value=value, backend="Vela.jl"
             )
 
-        if param_name not in self._spnta.param_names:
-            available_params = ", ".join(self._spnta.param_names[:5])  # Show first 5
-            if len(self._spnta.param_names) > 5:
-                available_params += f" ... and {len(self._spnta.param_names) - 5} more"
+        if param_name not in list(self._spnta.param_names):
+            available_params = list(self._spnta.param_names)[:3]
+            available_str = ", ".join(available_params)
+            if len(self._spnta.param_names) > 3:
+                available_str += f" ... and {len(self._spnta.param_names) - 3} more"
 
             raise PulsarParameterError(
-                f"Parameter '{param_name}' not found in model. Available parameters: {available_params}",
+                f"Parameter '{param_name}' not found. Available: {available_str}",
                 param_name=param_name,
                 value=value,
                 backend="Vela.jl",
@@ -98,8 +94,6 @@ class VelaPulsar(BasePulsar):
     def _validate_parameter_batch(self, params: Dict[str, Any]) -> None:
         """
         Validate batch parameter operations for Vela.jl.
-
-        Overrides BasePulsar method to check against SPNTA parameter names.
 
         Args:
             params: Dictionary of parameter names to values
@@ -111,62 +105,42 @@ class VelaPulsar(BasePulsar):
             raise PulsarParameterError("Vela.jl model not loaded", backend="Vela.jl")
 
         # Validate all parameters exist
-        invalid_params = [name for name in params.keys() if name not in self._spnta.param_names]
+        invalid_params = [
+            name for name in params.keys() if name not in list(self._spnta.param_names)
+        ]
         if invalid_params:
-            raise PulsarParameterError(
-                f"Parameters not found in model: {invalid_params}", backend="Vela.jl"
-            )
+            raise PulsarParameterError(f"Parameters not found: {invalid_params}", backend="Vela.jl")
 
         # Validate all values
         for param_name, value in params.items():
             self._validate_parameter_value(param_name, value)
 
-    def _sync_model_if_dirty(self) -> None:
-        """Update Vela.jl model if parameters have changed"""
-        if not self._model_dirty or self._spnta is None:
-            return
-
-        try:
-            import pyvela.vela as vl
-
-            # Get current parameter values
-            current_values = vl.read_param_values_to_vector(self._spnta.pulsar.model)
-
-            # Update only changed parameters
-            for param_name, value in self._param_cache.items():
-                if param_name in self._spnta.param_names:
-                    param_idx = self._spnta.param_names.index(param_name)
-                    internal_value = value / self._spnta.scale_factors[param_idx]
-                    current_values[param_idx] = internal_value
-
-            # Update model with new parameters (single operation)
-            self._spnta.pulsar = vl.Pulsar(
-                vl.TimingModel(
-                    self._spnta.pulsar.model.pulsar_name,
-                    self._spnta.pulsar.model.ephem,
-                    self._spnta.pulsar.model.clock,
-                    self._spnta.pulsar.model.units,
-                    self._spnta.pulsar.model.epoch,
-                    self._spnta.pulsar.model.components,
-                    self._spnta.pulsar.model.kernel,
-                    self._spnta.pulsar.model.param_handler,
-                    self._spnta.pulsar.model.tzr_toa,
-                    self._spnta.pulsar.model.priors,
-                ),
-                self._spnta.pulsar.toas,
-            )
-
-            self._model_dirty = False
-
-        except Exception as e:
-            raise PulsarParameterError(
-                f"Failed to update model with new parameters: {e}", backend="Vela.jl"
-            )
-
     @property
     def model(self) -> Any:
         """Direct access to Vela.jl TimingModel via SPNTA"""
-        return self._spnta
+        if self._spnta is None:
+            return None
+
+        # Create a wrapper that provides the expected interface
+        class VelaModelWrapper:
+            def __init__(self, spnta):
+                self._spnta = spnta
+
+            @property
+            def params(self):
+                """List of parameter names"""
+                return list(self._spnta.param_names)
+
+            @property
+            def fittable_params(self):
+                """List of fittable parameter names"""
+                return list(self._spnta.param_names)
+
+            def __getattr__(self, name):
+                """Delegate other attributes to the underlying SPNTA"""
+                return getattr(self._spnta, name)
+
+        return VelaModelWrapper(self._spnta)
 
     @model.setter
     def model(self, value: Any) -> None:
@@ -180,7 +154,32 @@ class VelaPulsar(BasePulsar):
     @property
     def toas(self) -> Any:
         """Direct access to Vela.jl TOAs via SPNTA"""
-        return self._spnta
+        if self._spnta is None:
+            return None
+
+        # Create a wrapper that provides the expected interface
+        class VelaTOAsWrapper:
+            def __init__(self, spnta):
+                self._spnta = spnta
+
+            @property
+            def ntoas(self):
+                """Number of TOAs"""
+                return len(self._spnta.toas)
+
+            def get_mjds(self):
+                """Get MJDs as numpy array"""
+                return self._spnta.mjds
+
+            def get_errors(self):
+                """Get TOA errors as numpy array"""
+                return self._spnta.scaled_toa_unceritainties
+
+            def __getattr__(self, name):
+                """Delegate other attributes to the underlying SPNTA"""
+                return getattr(self._spnta, name)
+
+        return VelaTOAsWrapper(self._spnta)
 
     @toas.setter
     def toas(self, value: Any) -> None:
@@ -339,8 +338,7 @@ class VelaPulsar(BasePulsar):
             ... else:
             ...     print(f"Optimization failed: {result.message}")
         """
-        # Ensure model is up to date before fitting
-        self._sync_model_if_dirty()
+        # Model is always up to date with immediate parameter updates
 
         if fitter_type == "vela_wls":
             import pyvela.vela as vl
@@ -505,24 +503,20 @@ class VelaPulsar(BasePulsar):
             raise ValueError(f"Unknown Vela.jl fitter type: {fitter_type}")
 
     def get_parameter_value(self, param_name: str) -> Any:
-        """Get parameter value with caching and validation"""
+        """Get parameter value directly from maxpost_params"""
         # Use enhanced validation from BasePulsar
         self._validate_parameter_exists(param_name)
 
-        # Return cached value if available
-        if param_name in self._param_cache:
-            return self._param_cache[param_name]
-
         try:
-            import pyvela.vela as vl
+            param_idx = list(self._spnta.param_names).index(param_name)
+            value = self._spnta.maxpost_params[param_idx] * self._spnta.scale_factors[param_idx]
 
-            param_idx = self._spnta.param_names.index(param_name)
-            current_params = vl.read_param_values_to_vector(self._spnta.pulsar.model)
-            value = current_params[param_idx] * self._spnta.scale_factors[param_idx]
-
-            # Cache the value
-            self._param_cache[param_name] = value
-            return value
+            # Create Quantity with appropriate units
+            units = self._spnta.param_units[param_idx]
+            if units == "1":
+                return value * u.dimensionless_unscaled
+            else:
+                return value * u.Unit(units)
 
         except Exception as e:
             raise PulsarParameterError(
@@ -532,32 +526,54 @@ class VelaPulsar(BasePulsar):
             )
 
     def set_parameter_value(self, param_name: str, value: Any) -> None:
-        """Set parameter value with validation and batching"""
+        """Set parameter value with validation and immediate update"""
         # Use enhanced validation from BasePulsar
         self._validate_parameter_exists(param_name, value)
         self._validate_parameter_value(param_name, value)
 
-        # Update cache and mark model as dirty
-        self._param_cache[param_name] = value
-        self._model_dirty = True
+        try:
+            param_idx = list(self._spnta.param_names).index(param_name)
 
-        # Note: Model update is deferred to avoid performance issues
-        # Model will be updated on next fit or explicit sync
+            # Convert value to internal units if it's a Quantity
+            if hasattr(value, "unit"):
+                # Convert to internal units
+                units = self._spnta.param_units[param_idx]
+                if units == "1":
+                    internal_value = value.to(u.dimensionless_unscaled)
+                else:
+                    internal_value = value.to(u.Unit(units))
+            else:
+                # Assume value is already in internal units
+                internal_value = value
+
+            # Apply scale factor to get the value that goes into maxpost_params
+            # For maxpost_params, we need the raw numeric value
+            if hasattr(internal_value, "value"):
+                scaled_value = internal_value.value / self._spnta.scale_factors[param_idx]
+            else:
+                scaled_value = internal_value / self._spnta.scale_factors[param_idx]
+
+            # Update the parameter directly in maxpost_params
+            self._spnta.maxpost_params[param_idx] = scaled_value
+
+        except Exception as e:
+            raise PulsarParameterError(
+                f"Failed to set parameter '{param_name}': {e}",
+                param_name=param_name,
+                value=value,
+                backend="Vela.jl",
+            )
 
     def get_free_parameters(self) -> Dict[str, Any]:
-        """Get dictionary of free parameters with their values using caching"""
+        """Get dictionary of free parameters with their values"""
         try:
             # All parameters are considered "free" in Vela.jl
             free_param_names = self._spnta.param_names
 
-            # Use cached values where available, fetch others
+            # Fetch all parameters directly from maxpost_params
             free_params = {}
             for param_name in free_param_names:
-                if param_name in self._param_cache:
-                    free_params[param_name] = self._param_cache[param_name]
-                else:
-                    # Fetch and cache the value
-                    free_params[param_name] = self.get_parameter_value(param_name)
+                free_params[param_name] = self.get_parameter_value(param_name)
 
             return free_params
 
@@ -565,17 +581,14 @@ class VelaPulsar(BasePulsar):
             raise PulsarParameterError(f"Failed to get free parameters: {e}", backend="Vela.jl")
 
     def set_free_parameters(self, params: Dict[str, Any]) -> None:
-        """Set free parameters in the model with validation and batching"""
+        """Set free parameters in the model with validation and immediate update"""
         try:
             # Use enhanced batch validation from BasePulsar
             self._validate_parameter_batch(params)
 
-            # Update cache for all parameters
+            # Update all parameters immediately
             for param_name, value in params.items():
-                self._param_cache[param_name] = value
-
-            # Mark model as dirty for batch update
-            self._model_dirty = True
+                self.set_parameter_value(param_name, value)
 
         except PulsarParameterError:
             # Re-raise our custom errors

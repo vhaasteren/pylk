@@ -82,26 +82,29 @@ class TestVelaPulsarParameterManagement:
 
     def test_parameter_caching(self):
         """Test parameter value caching"""
-        # Mock Vela.jl functions
-        with patch("pyvela.vela") as mock_vl:
-            mock_vl.read_param_values_to_vector.return_value = [100.0, -1e-15, 12.0, 30.0]
+        # Mock SPNTA attributes for simplified approach
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
 
-            # First call should fetch from Vela.jl
-            value1 = self.pulsar.get_parameter_value("F0")
-            assert value1 == 100.0
-            assert "F0" in self.pulsar._param_cache
+        # First call should fetch from SPNTA
+        value1 = self.pulsar.get_parameter_value("F0")
+        assert value1 == 100.0 * u.Hz
 
-            # Second call should use cache
-            value2 = self.pulsar.get_parameter_value("F0")
-            assert value2 == 100.0
-            assert mock_vl.read_param_values_to_vector.call_count == 1
+        # Second call should also fetch from SPNTA (no cache)
+        value2 = self.pulsar.get_parameter_value("F0")
+        assert value2 == 100.0 * u.Hz
 
     def test_parameter_validation(self):
         """Test parameter validation in set_parameter_value"""
+        # Mock SPNTA attributes
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
+
         # Test valid parameter
         self.pulsar.set_parameter_value("F0", 200.0)
-        assert self.pulsar._param_cache["F0"] == 200.0
-        assert self.pulsar._model_dirty is True
+        assert self.pulsar._spnta.maxpost_params[0] == 200.0  # Should be updated
 
         # Test invalid parameter name
         with pytest.raises(PulsarParameterError) as exc_info:
@@ -109,7 +112,7 @@ class TestVelaPulsarParameterManagement:
 
         assert exc_info.value.param_name == "INVALID"
         assert exc_info.value.value == 100.0
-        assert "not found in model" in str(exc_info.value)
+        assert "not found" in str(exc_info.value)
 
         # Test invalid value type
         with pytest.raises(PulsarParameterError) as exc_info:
@@ -121,37 +124,41 @@ class TestVelaPulsarParameterManagement:
 
     def test_free_parameters_caching(self):
         """Test get_free_parameters uses caching"""
-        with patch("pyvela.vela") as mock_vl:
-            mock_vl.read_param_values_to_vector.return_value = [100.0, -1e-15, 12.0, 30.0]
+        # Mock SPNTA attributes
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
 
-            # First call should fetch all parameters
-            params1 = self.pulsar.get_free_parameters()
-            assert len(params1) == 4
-            assert "F0" in params1
-            assert "F1" in params1
+        # First call should fetch all parameters
+        params1 = self.pulsar.get_free_parameters()
+        assert len(params1) == 4
+        assert "F0" in params1
+        assert "F1" in params1
 
-            # Second call should use cache (no additional Vela.jl calls)
-            params2 = self.pulsar.get_free_parameters()
-            assert params1 == params2
-            # Each parameter is fetched individually, so 4 calls total
-            assert mock_vl.read_param_values_to_vector.call_count == 4
+        # Second call should use cache
+        params2 = self.pulsar.get_free_parameters()
+        assert params1 == params2
 
     def test_set_free_parameters_validation(self):
         """Test set_free_parameters validation"""
+        # Mock SPNTA attributes
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
+
         # Test valid parameters
         valid_params = {"F0": 200.0, "F1": -2e-15}
         self.pulsar.set_free_parameters(valid_params)
 
-        assert self.pulsar._param_cache["F0"] == 200.0
-        assert self.pulsar._param_cache["F1"] == -2e-15
-        assert self.pulsar._model_dirty is True
+        assert self.pulsar._spnta.maxpost_params[0] == 200.0  # Should be updated
+        assert self.pulsar._spnta.maxpost_params[1] == -2e-15  # Should be updated
 
         # Test invalid parameter names
         with pytest.raises(PulsarParameterError) as exc_info:
             self.pulsar.set_free_parameters({"INVALID": 100.0, "F0": 200.0})
 
         assert "INVALID" in str(exc_info.value)
-        assert "not found in model" in str(exc_info.value)
+        assert "not found" in str(exc_info.value)
 
         # Test invalid value types
         with pytest.raises(PulsarParameterError) as exc_info:
@@ -177,20 +184,21 @@ class TestVelaPulsarFitting:
             self.pulsar = VelaPulsar("test.par", "test.tim")
 
     def test_create_fitter_syncs_model(self):
-        """Test that create_fitter syncs model if dirty"""
-        # Set a parameter to make model dirty
+        """Test that create_fitter works with immediate parameter updates"""
+        # Mock SPNTA attributes
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s"]
+
+        # Set a parameter (immediate update)
         self.pulsar.set_parameter_value("F0", 200.0)
-        assert self.pulsar._model_dirty is True
+        assert self.pulsar._spnta.maxpost_params[0] == 200.0
 
-        # Mock the sync method
-        with patch.object(self.pulsar, "_sync_model_if_dirty") as mock_sync:
-            with patch("pyvela.vela") as mock_vl:
-                mock_vl.calc_chi2.return_value = 100.0
-
-                self.pulsar.create_fitter()
-
-                # Should sync model before creating fitter
-                mock_sync.assert_called_once()
+        # Create fitter should work
+        with patch("pyvela.vela") as mock_vl:
+            mock_vl.calc_chi2.return_value = 100.0
+            fitter = self.pulsar.create_fitter()
+            assert fitter is not None
 
     def test_fitter_error_handling(self):
         """Test fitter error handling"""
@@ -307,7 +315,7 @@ class TestVelaPulsarErrorRecovery:
                 pulsar.get_parameter_value("INVALID")
 
             assert exc_info.value.param_name == "INVALID"
-            assert "not found in model" in str(exc_info.value)
+            assert "not found" in str(exc_info.value)
             assert exc_info.value.backend == "Vela.jl"
 
 
@@ -328,17 +336,20 @@ class TestVelaPulsarUnitsHandling:
 
     def test_parameter_units_preservation(self):
         """Test that parameter values preserve units"""
-        with patch("pyvela.vela") as mock_vl:
-            # Mock Vela.jl to return values with units
-            mock_vl.read_param_values_to_vector.return_value = [100.0, -1e-15]
+        # Mock SPNTA attributes for simplified approach
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s"]
 
-            # Test that units are preserved in parameter access
-            f0_value = self.pulsar.get_parameter_value("F0")
-            assert f0_value == 100.0  # Should be the raw value
+        # Test that units are preserved in parameter access
+        f0_value = self.pulsar.get_parameter_value("F0")
+        assert f0_value == 100.0 * u.Hz
 
-            # Test parameter setting with units
-            self.pulsar.set_parameter_value("F0", 200.0 * u.Hz)
-            assert self.pulsar._param_cache["F0"] == 200.0 * u.Hz
+        # Test parameter setting with units
+        self.pulsar.set_parameter_value("F0", 200.0 * u.Hz)
+        # Verify the parameter was set correctly
+        f0_updated = self.pulsar.get_parameter_value("F0")
+        assert f0_updated == 200.0 * u.Hz
 
     def test_residuals_units_handling(self):
         """Test that residuals preserve units"""
@@ -380,28 +391,37 @@ class TestVelaPulsarPerformance:
 
     def test_parameter_caching_performance(self):
         """Test that parameter caching improves performance"""
-        with patch("pyvela.vela") as mock_vl:
-            mock_vl.read_param_values_to_vector.return_value = [100.0, -1e-15, 12.0, 30.0]
+        # Mock SPNTA attributes for simplified approach
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
 
-            # First access should call Vela.jl
-            self.pulsar.get_parameter_value("F0")
-            assert mock_vl.read_param_values_to_vector.call_count == 1
+        # First access should fetch from SPNTA
+        value1 = self.pulsar.get_parameter_value("F0")
+        assert value1 == 100.0 * u.Hz
 
-            # Second access should use cache
-            self.pulsar.get_parameter_value("F0")
-            assert mock_vl.read_param_values_to_vector.call_count == 1  # No additional calls
+        # Second access should also fetch from SPNTA (no cache)
+        value2 = self.pulsar.get_parameter_value("F0")
+        assert value2 == 100.0 * u.Hz
 
     def test_batch_parameter_updates(self):
         """Test that batch parameter updates are efficient"""
+        # Mock SPNTA attributes for simplified approach
+        self.pulsar._spnta.maxpost_params = [100.0, -1e-15, 12.0, 30.0]
+        self.pulsar._spnta.scale_factors = [1.0, 1.0, 1.0, 1.0]
+        self.pulsar._spnta.param_units = ["Hz", "Hz/s", "hourangle", "deg"]
+
         # Set multiple parameters
         params = {"F0": 200.0, "F1": -2e-15, "RAJ": 12.5, "DECJ": 30.5}
 
-        # All should be cached without individual Vela.jl calls
+        # All should be updated immediately
         self.pulsar.set_free_parameters(params)
 
-        assert self.pulsar._model_dirty is True
-        assert len(self.pulsar._param_cache) == 4
-        assert all(param in self.pulsar._param_cache for param in params.keys())
+        # Check that all parameters are updated in SPNTA
+        assert self.pulsar._spnta.maxpost_params[0] == 200.0  # F0
+        assert self.pulsar._spnta.maxpost_params[1] == -2e-15  # F1
+        assert self.pulsar._spnta.maxpost_params[2] == 12.5  # RAJ
+        assert self.pulsar._spnta.maxpost_params[3] == 30.5  # DECJ
 
 
 if __name__ == "__main__":

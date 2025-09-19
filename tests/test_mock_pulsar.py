@@ -294,20 +294,26 @@ class TestMockFitter:
 
         assert fitter.toas == toas
         assert fitter.model == model
-        assert isinstance(fitter.resids, MockResiduals)
+        # Run fit to create residuals
+        fitter.fit()
+        assert isinstance(fitter.residuals, MockResiduals)
 
     def test_fit_toas(self):
-        """Test fit_toas method."""
+        """Test fit method (renamed from fit_toas)."""
         model = MockTimingModel("simple")
         toas = MockTOAs(n_toas=10, complexity="simple")
         fitter = MockFitter(toas, model)
 
         # Fit should modify parameters slightly
-        fitter.fit_toas()
+        result = fitter.fit()
+
+        # Check that fit was successful
+        assert result["success"] is True
+        assert "Mock fit completed successfully" in result["message"]
 
         # Parameters should have changed (with some randomness)
         # We can't test exact values due to randomness, but they should be different
-        assert fitter.resids is not None
+        assert fitter.residuals is not None
 
     def test_fit_method(self):
         """Test fit method (alternative to fit_toas)."""
