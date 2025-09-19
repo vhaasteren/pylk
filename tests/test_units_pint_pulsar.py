@@ -4,6 +4,7 @@ Comprehensive units tests for PintPulsar class.
 Tests that all methods returning physical quantities have proper Astropy units.
 """
 
+from io import StringIO
 from unittest.mock import MagicMock, Mock, patch
 
 import astropy.units as u
@@ -70,7 +71,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0\nRAJ 12:00:00 1 0\nDECJ 30:00:00 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0\nfake 1600.0 56002.0 3.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Verify model parameters have units
         assert_has_units(pulsar.model.F0.value, "model F0")
@@ -135,7 +136,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Set the fitter directly for testing
         pulsar._fitter = mock_fitter_instance
@@ -212,7 +213,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0\nRAJ 12:00:00 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test frequency parameter
         f0_value = pulsar.get_parameter_value("F0")
@@ -260,7 +261,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test setting frequency parameter with units
         new_f0 = 200.0 * u.Hz
@@ -309,7 +310,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0\nRAJ 12:00:00 1 0\nDECJ 30:00:00 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test getting free parameters
         params = pulsar.get_free_parameters()
@@ -369,7 +370,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0\nRAJ 12:00:00 1 0\nDECJ 30:00:00 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test setting free parameters with units
         new_params = {
@@ -428,7 +429,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0\nfake 1600.0 56002.0 3.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test getting residuals data
         data = pulsar.get_residuals_data()
@@ -457,7 +458,8 @@ class TestPintPulsarUnits:
 
         # Statistical measures should be dimensionless
         assert_is_dimensionless_quantity(data["n"], "n data")
-        assert_is_dimensionless_quantity(data["rms_us"], "rms_us data")
+        assert_has_units(data["rms_us"], "rms_us data")  # RMS should have units
+        assert_is_time_quantity(data["rms_us"], "rms_us data")  # RMS should have time units
         assert_is_dimensionless_quantity(data["chi2"], "chi2 data")
         assert_is_dimensionless_quantity(data["reduced_chi2"], "reduced_chi2 data")
         assert_is_dimensionless_quantity(data["dof"], "dof data")
@@ -470,6 +472,7 @@ class TestPintPulsarUnits:
         # Mock PINT objects
         mock_model = Mock()
         mock_model.free_params = ["F0"]
+        mock_model.params = ["F0", "F1", "RAJ", "DECJ"]  # Make params iterable
         mock_model.components = []
 
         mock_toas = Mock()
@@ -493,7 +496,7 @@ class TestPintPulsarUnits:
         par_content = "F0 100.0 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test fitting
         pulsar.fit()
@@ -540,7 +543,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and load from strings
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
 
         # Verify units are preserved
         mjds = pulsar.toas.get_mjds()
@@ -575,7 +578,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and load from files
-        pulsar = PintPulsar(par_path="test.par", tim_path="test.tim")
+        pulsar = PintPulsar("test.par", "test.tim")
 
         # Verify units are preserved
         mjds = pulsar.toas.get_mjds()
@@ -614,7 +617,7 @@ class TestPintPulsarUnits:
         # Create pulsar and load from file-like objects
         par_file = StringIO("F0 100.0")
         tim_file = StringIO("test")
-        pulsar = PintPulsar(par_file=par_file, tim_file=tim_file)
+        pulsar = PintPulsar(par_file, tim_file)
 
         # Verify units are preserved
         mjds = pulsar.toas.get_mjds()
@@ -650,7 +653,7 @@ class TestPintPulsarUnits:
         mock_fitter.return_value = mock_fitter
 
         # Create pulsar and fitter
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
         fitter = pulsar.create_fitter()
 
         # Verify fitter preserves units
@@ -691,7 +694,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar (which calls _process_toas)
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
 
         # Verify units are preserved after processing
         mjds = pulsar.toas.get_mjds()
@@ -729,7 +732,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and get ephemeris info
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
         info = pulsar.get_ephemeris_info()
 
         # Verify info is returned (units are not relevant for this info)
@@ -765,7 +768,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and get observatory info
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
         info = pulsar.get_observatory_info()
 
         # Verify info is returned (units are not relevant for this info)
@@ -793,7 +796,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and get frequency info
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
         info = pulsar.get_frequency_info()
 
         # Verify info is returned (units are not relevant for this info)
@@ -823,7 +826,7 @@ class TestPintPulsarUnits:
         mock_get_model.return_value = (mock_model, mock_toas)
 
         # Create pulsar and get timing info
-        pulsar = PintPulsar(par_content="F0 100.0", tim_content="test")
+        pulsar = PintPulsar(StringIO("F0 100.0"), StringIO("test"))
         info = pulsar.get_timing_info()
 
         # Verify info is returned (units are not relevant for this info)

@@ -4,6 +4,7 @@ Comprehensive units tests for PINT integration points.
 Tests that all PINT integration functions return quantities with proper Astropy units.
 """
 
+from io import StringIO
 from unittest.mock import Mock, patch
 
 import astropy.units as u
@@ -114,7 +115,7 @@ class TestPINTIntegrationUnits:
         fake 1600.0 56002.0 3.0 1.0
         """
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Verify frequency parameters have units
         assert_has_units(pulsar.model.F0.value, "PINT F0")
@@ -181,6 +182,7 @@ class TestPINTIntegrationUnits:
         mock_model.F0 = Mock()
         mock_model.F0.value = 100.0 * u.Hz
         mock_model.free_params = ["F0"]
+        mock_model.params = ["F0", "F1", "RAJ", "DECJ"]  # Make params iterable
         mock_model.components = []
 
         mock_toas = Mock()
@@ -210,7 +212,7 @@ class TestPINTIntegrationUnits:
         par_content = "F0 100.0 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0\nfake 1600.0 56002.0 3.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test fitting
         pulsar.fit()
@@ -278,7 +280,7 @@ class TestPINTIntegrationUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0\nRAJ 12:00:00 1 0\nDECJ 30:00:00 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test parameter access
         f0_value = pulsar.get_parameter_value("F0")
@@ -356,7 +358,7 @@ class TestPINTIntegrationUnits:
         par_content = "F0 100.0 1 0\nF1 -1e-15 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0\nfake 1600.0 56002.0 3.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test residuals calculation
         residuals_data = pulsar.get_residuals_data()
@@ -385,7 +387,10 @@ class TestPINTIntegrationUnits:
 
         # Statistical measures should be dimensionless
         assert_is_dimensionless_quantity(residuals_data["n"], "PINT n data")
-        assert_is_dimensionless_quantity(residuals_data["rms_us"], "PINT rms_us data")
+        assert_has_units(residuals_data["rms_us"], "PINT rms_us data")  # RMS should have units
+        assert_is_time_quantity(
+            residuals_data["rms_us"], "PINT rms_us data"
+        )  # RMS should have time units
         assert_is_dimensionless_quantity(residuals_data["chi2"], "PINT chi2 data")
         assert_is_dimensionless_quantity(residuals_data["reduced_chi2"], "PINT reduced_chi2 data")
         assert_is_dimensionless_quantity(residuals_data["dof"], "PINT dof data")
@@ -400,6 +405,7 @@ class TestPINTIntegrationUnits:
         mock_model.F0 = Mock()
         mock_model.F0.value = 100.0 * u.Hz
         mock_model.free_params = ["F0"]
+        mock_model.params = ["F0", "F1", "RAJ", "DECJ"]  # Make params iterable
         mock_model.components = []
 
         mock_toas = Mock()
@@ -429,7 +435,7 @@ class TestPINTIntegrationUnits:
         par_content = "F0 100.0 1 0"
         tim_content = "FORMAT 1\nfake 1400.0 56000.0 1.0 1.0\nfake 1500.0 56001.0 2.0 1.0\nfake 1600.0 56002.0 3.0 1.0"
 
-        pulsar = PintPulsar(par_content=par_content, tim_content=tim_content)
+        pulsar = PintPulsar(StringIO(par_content), StringIO(tim_content))
 
         # Test multiple operations and verify units consistency
         operations = [

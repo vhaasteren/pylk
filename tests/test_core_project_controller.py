@@ -7,8 +7,6 @@ import pytest
 from pylk.core.controllers.project import ProjectController
 from pylk.core.models.pulsar import PulsarModel
 
-# Note: ProjectController now uses Qt signals directly, so we don't need a mock signal handler
-
 
 class TestCoreProjectController:
     """Test core ProjectController functionality."""

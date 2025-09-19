@@ -10,19 +10,112 @@ from pathlib import Path
 from typing import Any, Dict, List, Union
 
 from .base_pulsar import BasePulsar
+from .fitter_base import BaseFitter
+
+
+class PintFitterWrapper(BaseFitter):
+    """Standardized wrapper for PINT fitters"""
+
+    def __init__(self, pint_fitter, model, toas):
+        super().__init__(model, toas)
+        self._pint_fitter = pint_fitter
+
+    def fit(self) -> Dict[str, Any]:
+        """Run PINT fitting with standardized return format"""
+        try:
+            # Run the PINT fit
+            self._pint_fitter.fit_toas()
+
+            # Get fit results
+            result = self._pint_fitter.resids
+
+            # Return standardized result format
+            self.result = {
+                "success": True,
+                "message": "Fit completed successfully",
+                "fun": getattr(result, "chi2", None),
+                "nfev": getattr(self._pint_fitter, "nfev", None),
+                "nit": getattr(self._pint_fitter, "nit", None),
+                "parameters": self._get_parameter_values(),
+                "statistics": self._get_fit_statistics(),
+            }
+
+            # Store residuals
+            self._resids = result
+
+            return self.result
+
+        except Exception as e:
+            self.result = {
+                "success": False,
+                "message": f"Fit failed: {e}",
+                "fun": None,
+                "nfev": None,
+                "nit": None,
+                "parameters": {},
+                "statistics": {},
+            }
+            return self.result
+
+    def _get_parameter_values(self) -> Dict[str, Any]:
+        """Get current parameter values"""
+        try:
+            param_values = {}
+            for param_name in self.model.params:
+                param = getattr(self.model, param_name)
+                if hasattr(param, "value"):
+                    param_values[param_name] = param.value
+                else:
+                    param_values[param_name] = param
+            return param_values
+        except Exception:
+            return {}
+
+    def _get_fit_statistics(self) -> Dict[str, Any]:
+        """Get fit statistics"""
+        try:
+            if hasattr(self._pint_fitter, "resids") and self._pint_fitter.resids is not None:
+                resids = self._pint_fitter.resids
+                return {
+                    "chi2": getattr(resids, "chi2", None),
+                    "dof": getattr(resids, "dof", None),
+                    "reduced_chi2": getattr(resids, "reduced_chi2", None),
+                }
+            return {"chi2": None, "dof": None, "reduced_chi2": None}
+        except Exception:
+            return {"chi2": None, "dof": None, "reduced_chi2": None}
 
 
 class PintPulsar(BasePulsar):
     """
-    Thin wrapper around PINT TimingModel + TOAs + Fitter.
+    PINT backend implementation following BasePulsar interface.
 
-    This class provides direct access to PINT objects while following
-    PINT's natural workflow patterns and including robust error handling
-    for optional PINT features.
+    This class provides a Python-based pulsar timing backend using the PINT
+    (PINT Is Not Tempo) package. It implements all BasePulsar abstract methods
+    with direct access to PINT objects and robust error handling for optional
+    PINT features.
+
+    Key Features:
+    - Direct access to PINT TimingModel, TOAs, and Fitter objects
+    - Robust error handling for optional PINT features
+    - Full units preservation throughout all operations
+    - Support for both narrowband and wideband timing
+    - Duck typing support for file inputs (str/Path/StringIO)
+
+    Example:
+        >>> from pylk.core.models.pint_pulsar import PintPulsar
+        >>> pulsar = PintPulsar("pulsar.par", "pulsar.tim")
+        >>> f0 = pulsar.get_parameter_value("F0")
+        >>> pulsar.set_parameter_value("F0", 200.0)
+        >>> fitter = pulsar.create_fitter()
+        >>> result = fitter.fit()
     """
 
     def __init__(
-        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO],
+        **kwargs,
     ):
         """Initialize with PINT backend"""
         # Set backend information for status display
@@ -34,7 +127,7 @@ class PintPulsar(BasePulsar):
         self._fitter = None
 
         # Call parent constructor which handles status manager and load_data
-        super().__init__(par_input, tim_input, **kwargs)
+        super().__init__(par_file, tim_file, **kwargs)
 
     @property
     def model(self) -> Any:
@@ -70,7 +163,12 @@ class PintPulsar(BasePulsar):
     def residuals(self) -> Any:
         """Direct access to PINT Residuals object"""
         if self._fitter is not None:
-            return self._fitter.resids
+            if hasattr(self._fitter, "resids"):
+                return self._fitter.resids
+            elif hasattr(self._fitter, "_resids"):
+                return self._fitter._resids
+            else:
+                return None
         else:
             # Create residuals without fitter if needed
             from pint.residuals import Residuals
@@ -84,36 +182,37 @@ class PintPulsar(BasePulsar):
             self._fitter.resids = value
 
     def load_data(
-        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO],
+        **kwargs,
     ) -> None:
-        """Simplified file loading with duck typing"""
+        """Load data using duck typing:
+        - str/Path: file path
+        - StringIO: content
+        """
         from io import StringIO
 
         from pint.models import get_model_and_toas
 
-        # Detect input type and handle appropriately
-        if isinstance(par_input, str) and "\n" in par_input:
-            # String content
-            par_io = StringIO(par_input)
-            tim_io = StringIO(tim_input)
-            self._model, self._toas = get_model_and_toas(par_io, tim_io)
-        elif isinstance(par_input, (str, Path)) and "\n" not in str(par_input):
-            # File paths - direct loading
-            self._model, self._toas = get_model_and_toas(par_input, tim_input)
-        else:
-            # File-like objects
-            if hasattr(par_input, "read"):
-                par_content = par_input.read()
+        # Use duck typing to determine input type
+        if isinstance(par_file, StringIO) or hasattr(par_file, "read"):
+            # StringIO or file-like object - treat as content
+            if hasattr(par_file, "read"):
+                par_content = par_file.read()
             else:
-                par_content = str(par_input)
-            if hasattr(tim_input, "read"):
-                tim_content = tim_input.read()
+                par_content = par_file.getvalue()
+            if hasattr(tim_file, "read"):
+                tim_content = tim_file.read()
             else:
-                tim_content = str(tim_input)
+                tim_content = tim_file.getvalue()
 
             par_io = StringIO(par_content)
             tim_io = StringIO(tim_content)
             self._model, self._toas = get_model_and_toas(par_io, tim_io)
+        else:
+            # str or Path - treat as file path
+            self._model, self._toas = get_model_and_toas(par_file, tim_file)
 
         self._process_toas()
         self._fitter = None
@@ -121,19 +220,24 @@ class PintPulsar(BasePulsar):
         # Update status bar after successful loading (inherited from BasePulsar)
         self._update_backend_status()
 
-    def create_fitter(self, fitter_type: str = "auto", downhill: bool = True, **kwargs) -> Any:
-        """Create PINT fitter (follows PINT patterns)"""
+    def create_fitter(
+        self, fitter_type: str = "auto", downhill: bool = True, **kwargs
+    ) -> BaseFitter:
+        """Create standardized PINT fitter"""
         import pint.fitter as fitter_module
         from pint.fitter import Fitter
 
         if fitter_type == "auto":
-            self._fitter = Fitter.auto(self._toas, self._model, downhill=downhill, **kwargs)
+            pint_fitter = Fitter.auto(self._toas, self._model, downhill=downhill, **kwargs)
         else:
             # Create specific fitter type - get from module, not Fitter class
             fitter_class = getattr(fitter_module, fitter_type, None)
             if fitter_class is None:
                 raise ValueError(f"Unknown fitter type: {fitter_type}")
-            self._fitter = fitter_class(self._toas, self._model, **kwargs)
+            pint_fitter = fitter_class(self._toas, self._model, **kwargs)
+
+        # Wrap in standardized interface
+        self._fitter = PintFitterWrapper(pint_fitter, self._model, self._toas)
         return self._fitter
 
     def _process_toas(self) -> None:
@@ -159,7 +263,7 @@ class PintPulsar(BasePulsar):
     def _get_optional_parameter(self, param_name: str, default_value: Any) -> Any:
         """Safely get optional PINT parameters"""
         try:
-            return getattr(self._model, param_name).value
+            return getattr(self._model, param_name)  # Return full parameter object
         except AttributeError:
             return default_value
 
@@ -215,13 +319,13 @@ class PintPulsar(BasePulsar):
         if hasattr(self._toas, "freqs"):
             freqs = self._toas.freqs
             if len(freqs) > 0:
-                # Handle units properly - convert to dimensionless for info
+                # Handle units properly - preserve units in info
                 if hasattr(freqs, "value"):
-                    # Astropy Quantity - extract value
-                    info["freq_min"] = float(freqs.min().value)
-                    info["freq_max"] = float(freqs.max().value)
-                    info["freq_mean"] = float(freqs.mean().value)
-                    info["freq_std"] = float(freqs.std().value)
+                    # Astropy Quantity - keep as quantities
+                    info["freq_min"] = freqs.min()
+                    info["freq_max"] = freqs.max()
+                    info["freq_mean"] = freqs.mean()
+                    info["freq_std"] = freqs.std()
                 else:
                     # Plain array
                     info["freq_min"] = float(freqs.min())

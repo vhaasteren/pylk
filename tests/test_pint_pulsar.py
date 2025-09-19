@@ -22,7 +22,7 @@ class TestPintPulsarInitialization:
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR content", tim_content="TIM content")
+        pulsar = PintPulsar("PAR content", "TIM content")
 
         assert pulsar.model == mock_model
         assert pulsar.toas == mock_toas
@@ -35,7 +35,7 @@ class TestPintPulsarInitialization:
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_path="test.par", tim_path="test.tim")
+        pulsar = PintPulsar("test.par", "test.tim")
 
         assert pulsar.model == mock_model
         assert pulsar.toas == mock_toas
@@ -50,27 +50,21 @@ class TestPintPulsarInitialization:
 
         par_file = StringIO("PAR content")
         tim_file = StringIO("TIM content")
-        pulsar = PintPulsar(par_file=par_file, tim_file=tim_file)
+        pulsar = PintPulsar(par_file, tim_file)
 
         assert pulsar.model == mock_model
         assert pulsar.toas == mock_toas
         mock_get_model_and_toas.assert_called_once()
 
     def test_init_without_required_args(self):
-        """Test initialization without required arguments raises ValueError."""
-        with pytest.raises(
-            ValueError,
-            match="Must provide either content strings, file paths, or file-like objects",
-        ):
+        """Test initialization without required arguments raises TypeError."""
+        with pytest.raises(TypeError):
             PintPulsar()
 
     def test_init_with_mixed_args(self):
-        """Test initialization with mixed arguments raises ValueError."""
-        with pytest.raises(
-            ValueError,
-            match="Must provide either content strings, file paths, or file-like objects",
-        ):
-            PintPulsar(par_content="PAR", tim_path="test.tim")
+        """Test initialization with mixed arguments raises TypeError."""
+        with pytest.raises(TypeError):
+            PintPulsar(par_input="PAR", tim_file="test.tim")
 
 
 class TestPintPulsarProperties:
@@ -83,7 +77,7 @@ class TestPintPulsarProperties:
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         assert pulsar.model == mock_model
 
     @patch("pint.models.get_model_and_toas")
@@ -93,7 +87,7 @@ class TestPintPulsarProperties:
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         assert pulsar.toas == mock_toas
 
     @patch("pint.models.get_model_and_toas")
@@ -104,7 +98,7 @@ class TestPintPulsarProperties:
         mock_fitter = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         pulsar._fitter = mock_fitter
         assert pulsar.fitter == mock_fitter
 
@@ -118,7 +112,7 @@ class TestPintPulsarProperties:
         mock_fitter.resids = "fitter_residuals"
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         pulsar._fitter = mock_fitter
         assert pulsar.residuals == "fitter_residuals"
 
@@ -132,7 +126,7 @@ class TestPintPulsarProperties:
         mock_residuals.return_value = mock_residuals_instance
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         result = pulsar.residuals
 
         assert result == mock_residuals_instance
@@ -143,44 +137,44 @@ class TestPintPulsarLoading:
     """Test PintPulsar loading methods."""
 
     @patch("pint.models.get_model_and_toas")
-    def test_load_from_strings(self, mock_get_model_and_toas):
+    def test_load_data_strings(self, mock_get_model_and_toas):
         """Test loading from string content."""
         mock_model = Mock()
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
-        pulsar.load_from_strings("new PAR", "new TIM")
+        pulsar = PintPulsar("PAR", "TIM")
+        pulsar.load_data("new PAR", "new TIM")
 
         mock_get_model_and_toas.assert_called()
         assert pulsar.model == mock_model
         assert pulsar.toas == mock_toas
 
     @patch("pint.models.get_model_and_toas")
-    def test_load_from_files(self, mock_get_model_and_toas):
+    def test_load_data_files(self, mock_get_model_and_toas):
         """Test loading from files."""
         mock_model = Mock()
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
-        pulsar.load_from_files("new.par", "new.tim")
+        pulsar = PintPulsar("PAR", "TIM")
+        pulsar.load_data("new.par", "new.tim")
 
         mock_get_model_and_toas.assert_called()
         assert pulsar.model == mock_model
         assert pulsar.toas == mock_toas
 
     @patch("pint.models.get_model_and_toas")
-    def test_load_from_file_like(self, mock_get_model_and_toas):
+    def test_load_data_file_like(self, mock_get_model_and_toas):
         """Test loading from file-like objects."""
         mock_model = Mock()
         mock_toas = Mock()
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         par_file = StringIO("new PAR")
         tim_file = StringIO("new TIM")
-        pulsar.load_from_file_like(par_file, tim_file)
+        pulsar.load_data(par_file, tim_file)
 
         mock_get_model_and_toas.assert_called()
         assert pulsar.model == mock_model
@@ -200,29 +194,27 @@ class TestPintPulsarFitter:
         mock_fitter_class.auto.return_value = mock_fitter
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         result = pulsar.create_fitter("auto", downhill=True)
 
         assert result == mock_fitter
         mock_fitter_class.auto.assert_called_once_with(mock_toas, mock_model, downhill=True)
 
     @patch("pint.models.get_model_and_toas")
-    @patch("pint.fitter.Fitter")
-    def test_create_fitter_specific_type(self, mock_fitter_class, mock_get_model_and_toas):
+    @patch("pint.fitter.WLSFitter")
+    def test_create_fitter_specific_type(self, mock_wls_fitter, mock_get_model_and_toas):
         """Test specific fitter type creation."""
         mock_model = Mock()
         mock_toas = Mock()
         mock_fitter = Mock()
-        mock_specific_fitter = Mock()
-        mock_specific_fitter.return_value = mock_fitter
-        mock_fitter_class.WLSFitter = mock_specific_fitter
+        mock_wls_fitter.return_value = mock_fitter
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         result = pulsar.create_fitter("WLSFitter")
 
         assert result == mock_fitter
-        mock_specific_fitter.assert_called_once_with(mock_toas, mock_model)
+        mock_wls_fitter.assert_called_once_with(mock_toas, mock_model)
 
     @patch("pint.models.get_model_and_toas")
     @patch("pint.fitter.Fitter")
@@ -233,7 +225,7 @@ class TestPintPulsarFitter:
         mock_fitter_class.UnknownFitter = None
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         with pytest.raises(ValueError, match="Unknown fitter type: UnknownFitter"):
             pulsar.create_fitter("UnknownFitter")
 
@@ -249,7 +241,7 @@ class TestPintPulsarTOAProcessing:
         mock_model.PLANET_SHAPIRO.value = True
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         # Reset call count since _process_toas was called during initialization
         mock_toas.reset_mock()
         pulsar._process_toas()
@@ -267,7 +259,7 @@ class TestPintPulsarTOAProcessing:
         del mock_model.PLANET_SHAPIRO
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         # Reset call count since _process_toas was called during initialization
         mock_toas.reset_mock()
         pulsar._process_toas()
@@ -283,7 +275,7 @@ class TestPintPulsarTOAProcessing:
         mock_toas = None
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         pulsar._toas = None
         # Should not raise exception
         pulsar._process_toas()
@@ -302,7 +294,7 @@ class TestPintPulsarInfoMethods:
         mock_toas.planets = True
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         info = pulsar.get_ephemeris_info()
 
         assert info["ephem"] == "DE421"
@@ -320,7 +312,7 @@ class TestPintPulsarInfoMethods:
         mock_toas.table.__getitem__ = Mock(return_value=["GBT", "AO", "GBT"])
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         info = pulsar.get_observatory_info()
 
         assert "observatories" in info
@@ -338,7 +330,7 @@ class TestPintPulsarInfoMethods:
         mock_toas.is_wideband.return_value = False
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         info = pulsar.get_frequency_info()
 
         assert "freq_min" in info
@@ -358,7 +350,7 @@ class TestPintPulsarInfoMethods:
         mock_toas.ntoas = 3
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         info = pulsar.get_timing_info()
 
         assert "mjd_min" in info
@@ -373,7 +365,7 @@ class TestPintPulsarInfoMethods:
         mock_toas = None
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         pulsar._toas = None
 
         assert pulsar.get_ephemeris_info() == {}
@@ -393,7 +385,7 @@ class TestPintPulsarOptionalParameters:
         mock_model.PLANET_SHAPIRO.value = True
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         result = pulsar._get_optional_parameter("PLANET_SHAPIRO", False)
 
         assert result is True
@@ -407,7 +399,7 @@ class TestPintPulsarOptionalParameters:
         del mock_model.PLANET_SHAPIRO
         mock_get_model_and_toas.return_value = (mock_model, mock_toas)
 
-        pulsar = PintPulsar(par_content="PAR", tim_content="TIM")
+        pulsar = PintPulsar("PAR", "TIM")
         result = pulsar._get_optional_parameter("PLANET_SHAPIRO", False)
 
         assert result is False

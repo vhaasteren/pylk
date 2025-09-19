@@ -26,7 +26,7 @@ class TestMockParameter:
     def test_parameter_creation(self):
         """Test parameter creation with value, units, and description."""
         param = MockParameter(100.0, u.Hz, "Frequency")
-        assert param.value == 100.0
+        assert param.value == 100.0 * u.Hz  # Should be a Quantity
         assert param.units == u.Hz
         assert param.description == "Frequency"
         assert param.frozen is False
@@ -84,7 +84,7 @@ class TestMockTimingModel:
         """Test parameter access via __getattr__."""
         model = MockTimingModel("simple")
         f0 = model.F0
-        assert f0.value == 100.0
+        assert f0.value == 100.0 * u.Hz  # Should be a Quantity
         assert f0.units == u.Hz
 
     def test_parameter_access_missing(self):
@@ -105,12 +105,15 @@ class TestMockTimingModel:
         assert model.free_params == ["F0"]
 
     def test_params_property(self):
-        """Test params property returns all parameter names."""
+        """Test params property returns all parameters as dictionary."""
         model = MockTimingModel("simple")
         params = model.params
-        assert isinstance(params, list)
+        assert isinstance(params, dict)
         assert "F0" in params
         assert "F1" in params
+        # Test that params are MockParameter objects
+        assert hasattr(params["F0"], "value")
+        assert hasattr(params["F0"], "units")
 
 
 class TestMockTOAs:
@@ -148,9 +151,10 @@ class TestMockTOAs:
         """Test MJD range is reasonable."""
         toas = MockTOAs(n_toas=10, complexity="simple")
         mjds = toas.get_mjds()
-        assert np.all(mjds >= 56000.0)
-        assert np.all(mjds <= 59000.0)
-        assert np.all(np.diff(mjds) >= 0)  # Sorted
+        # Compare with proper units
+        assert np.all(mjds >= 56000.0 * u.d)
+        assert np.all(mjds <= 59000.0 * u.d)
+        assert np.all(np.diff(mjds) >= 0 * u.d)  # Sorted
 
     def test_frequency_generation(self):
         """Test frequency generation based on complexity."""
@@ -274,9 +278,9 @@ class TestMockResiduals:
         resids = MockResiduals(toas, model)
 
         # Phase residuals should be time residuals * F0
-        # Convert to same units for comparison
-        expected_phase = resids.time_resids.value * model.F0.value
-        assert np.allclose(resids.phase_resids.value, expected_phase)
+        # Work with proper units throughout
+        expected_phase = resids.time_resids * model.F0.value
+        assert np.allclose(resids.phase_resids, expected_phase)
 
 
 class TestMockFitter:
@@ -320,7 +324,7 @@ class TestMockPulsar:
 
     def test_simple_pulsar_creation(self):
         """Test simple pulsar creation."""
-        pulsar = MockPulsar(complexity="simple", n_toas=20)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=20)
         assert pulsar.complexity == "simple"
         assert pulsar.n_toas == 20
         assert isinstance(pulsar.model, MockTimingModel)
@@ -330,59 +334,59 @@ class TestMockPulsar:
 
     def test_medium_pulsar_creation(self):
         """Test medium complexity pulsar creation."""
-        pulsar = MockPulsar(complexity="medium", n_toas=30)
+        pulsar = MockPulsar("", "", complexity="medium", n_toas=30)
         assert pulsar.complexity == "medium"
         assert pulsar.n_toas == 30
 
     def test_complex_pulsar_creation(self):
         """Test complex pulsar creation."""
-        pulsar = MockPulsar(complexity="complex", n_toas=40)
+        pulsar = MockPulsar("", "", complexity="complex", n_toas=40)
         assert pulsar.complexity == "complex"
         assert pulsar.n_toas == 40
 
     def test_default_parameters(self):
         """Test default parameters."""
-        pulsar = MockPulsar()
+        pulsar = MockPulsar("", "")
         assert pulsar.complexity == "simple"
         assert pulsar.n_toas == 50
 
     def test_properties(self):
         """Test property access."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         assert pulsar.model is not None
         assert pulsar.toas is not None
         assert pulsar.fitter is not None
         assert pulsar.residuals is not None
 
-    def test_load_from_strings(self):
+    def test_load_data_strings(self):
         """Test loading from strings."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         # Should not raise exception
-        pulsar.load_from_strings("PAR content", "TIM content")
+        pulsar.load_data("PAR content", "TIM content")
 
-    def test_load_from_files(self):
+    def test_load_data_files(self):
         """Test loading from files."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         # Should not raise exception
-        pulsar.load_from_files("test.par", "test.tim")
+        pulsar.load_data("test.par", "test.tim")
 
-    def test_load_from_file_like(self):
+    def test_load_data_file_like(self):
         """Test loading from file-like objects."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         par_file = StringIO("PAR content")
         tim_file = StringIO("TIM content")
         # Should not raise exception
-        pulsar.load_from_file_like(par_file, tim_file)
+        pulsar.load_data(par_file, tim_file)
 
     def test_create_fitter(self):
         """Test fitter creation."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         fitter = pulsar.create_fitter("auto")
         assert isinstance(fitter, MockFitter)
 
     def test_get_mock_info(self):
         """Test mock information retrieval."""
-        pulsar = MockPulsar(complexity="medium", n_toas=25)
+        pulsar = MockPulsar("", "", complexity="medium", n_toas=25)
         info = pulsar.get_mock_info()
 
         assert info["complexity"] == "medium"
@@ -399,24 +403,26 @@ class TestMockPulsar:
         """Test that MockPulsar inherits from BasePulsar."""
         from pylk.core.models.base_pulsar import BasePulsar
 
-        pulsar = MockPulsar()
+        pulsar = MockPulsar("", "")
         assert isinstance(pulsar, BasePulsar)
 
     def test_base_pulsar_methods(self):
         """Test that MockPulsar implements BasePulsar methods."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
 
         # Test parameter access
         f0_value = pulsar.get_parameter_value("F0")
-        assert f0_value == 100.0
+        assert f0_value.value == 100.0 * u.Hz  # Check the value with units
 
         # Test parameter setting
         pulsar.set_parameter_value("F0", 200.0)
-        assert pulsar.get_parameter_value("F0") == 200.0
+        assert pulsar.get_parameter_value("F0").value == 200.0 * u.Hz
 
         # Test free parameters
         free_params = pulsar.get_free_parameters()
-        assert isinstance(free_params, list)
+        assert isinstance(free_params, dict)
+        assert "F0" in free_params
+        assert "F1" in free_params
 
         # Test residuals data
         resids_data = pulsar.get_residuals_data()
@@ -430,13 +436,20 @@ class TestMockPulsar:
 
     def test_fit_method(self):
         """Test fit method from BasePulsar."""
-        pulsar = MockPulsar(complexity="simple", n_toas=10)
+        pulsar = MockPulsar("", "", complexity="simple", n_toas=10)
         result = pulsar.fit(params=["F0"])
 
-        assert "chi2" in result
-        assert "reduced_chi2" in result
-        assert "dof" in result
-        assert "fitter" in result
+        # Check the new format returned by fit method
+        assert "success" in result
+        assert "statistics" in result
+        assert "parameters" in result
+        assert result["success"] is True
+
+        # Check statistics
+        stats = result["statistics"]
+        assert "chi2" in stats
+        assert "reduced_chi2" in stats
+        assert "dof" in stats
 
 
 class TestMockPulsarPerformance:
@@ -447,7 +460,7 @@ class TestMockPulsarPerformance:
         import time
 
         start_time = time.time()
-        MockPulsar(complexity="simple", n_toas=100)
+        MockPulsar("", "", complexity="simple", n_toas=100)
         creation_time = time.time() - start_time
 
         # Should be very fast (< 0.1 seconds)
@@ -457,7 +470,7 @@ class TestMockPulsarPerformance:
         """Test that MockPulsar fitting is fast."""
         import time
 
-        pulsar = MockPulsar(complexity="medium", n_toas=200)
+        pulsar = MockPulsar("", "", complexity="medium", n_toas=200)
 
         start_time = time.time()
         result = pulsar.fit()
@@ -465,7 +478,8 @@ class TestMockPulsarPerformance:
 
         # Should be very fast (< 0.1 seconds)
         assert fit_time < 0.1
-        assert "chi2" in result
+        assert "statistics" in result
+        assert "chi2" in result["statistics"]
 
     def test_memory_efficiency(self):
         """Test that MockPulsar is memory efficient."""
@@ -473,7 +487,7 @@ class TestMockPulsarPerformance:
         # Create multiple pulsars
         pulsars = []
         for i in range(10):
-            pulsar = MockPulsar(complexity="simple", n_toas=50)
+            pulsar = MockPulsar("", "", complexity="simple", n_toas=50)
             pulsars.append(pulsar)
 
         # Should not consume excessive memory

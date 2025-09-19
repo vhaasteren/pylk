@@ -20,3 +20,9 @@
 
 ## Workflow
 Each role is self-contained and can be called directly. If no clear role can be determined, abort and ask for clarification.
+
+## Role Announcement Protocol
+**CRITICAL**: Always announce your role at the beginning of each response:
+- **When taking on a role**: Announce "▶️ Taking on the role of **[Role Name]**"
+- **When switching roles**: Announce the role change
+- **When handing back to human**: Provide completion status

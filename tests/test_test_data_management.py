@@ -164,6 +164,6 @@ class TestTestDataIntegration:
         from pylk.core.models.mock_pulsar import MockPulsar
 
         # MockPulsar should work with test data
-        pulsar = MockPulsar(complexity="simple", n_toas=5)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=5)
         assert pulsar.complexity == "simple"
         assert pulsar.n_toas == 5

@@ -6,8 +6,6 @@ import pytest
 
 from pylk.core.models.pulsar import PulsarModel
 
-# Note: PulsarModel now uses Qt signals directly, so we don't need a mock signal handler
-
 
 class TestCorePulsarModel:
     """Test core PulsarModel functionality."""

@@ -13,6 +13,89 @@ import astropy.units as u
 import numpy as np
 
 from .base_pulsar import BasePulsar
+from .fitter_base import BaseFitter
+
+
+class MockFitter(BaseFitter):
+    """Standardized mock fitter for testing"""
+
+    def __init__(self, toas, model):
+        super().__init__(model, toas)
+        self._toas = toas
+        self._model = model
+
+    def fit(self) -> Dict[str, Any]:
+        """Run mock fitting with standardized return format"""
+        try:
+            # Simulate fitting by updating parameters slightly
+            for param_name in self._model.free_params:
+                if hasattr(self._model, param_name):
+                    param = getattr(self._model, param_name)
+                    if hasattr(param, "value"):
+                        # Simulate parameter update
+                        current_value = param.value
+                        if hasattr(current_value, "value"):
+                            # It's a Quantity
+                            new_value = current_value.value * (1 + np.random.normal(0, 0.01))
+                            param.value = new_value * current_value.unit
+                        else:
+                            # It's a plain number
+                            param.value = current_value * (1 + np.random.normal(0, 0.01))
+
+            # Create mock residuals
+            self._resids = MockResiduals(self._toas, self._model)
+
+            # Return standardized result format
+            self.result = {
+                "success": True,
+                "message": "Mock fit completed successfully",
+                "fun": self._resids.chi2,
+                "nfev": 10,  # Mock value
+                "nit": 5,  # Mock value
+                "parameters": self._get_parameter_values(),
+                "statistics": self._get_fit_statistics(),
+            }
+
+            return self.result
+
+        except Exception as e:
+            self.result = {
+                "success": False,
+                "message": f"Mock fit failed: {e}",
+                "fun": None,
+                "nfev": None,
+                "nit": None,
+                "parameters": {},
+                "statistics": {},
+            }
+            return self.result
+
+    def _get_parameter_values(self) -> Dict[str, Any]:
+        """Get current parameter values"""
+        try:
+            param_values = {}
+            for param_name in self._model.params:
+                param = getattr(self._model, param_name)
+                if hasattr(param, "value"):
+                    param_values[param_name] = param.value
+                else:
+                    param_values[param_name] = param
+            return param_values
+        except Exception:
+            return {}
+
+    def _get_fit_statistics(self) -> Dict[str, Any]:
+        """Get fit statistics"""
+        try:
+            if hasattr(self, "_resids") and self._resids is not None:
+                return {
+                    "chi2": self._resids.chi2,
+                    "dof": self._resids.dof,
+                    "reduced_chi2": self._resids.reduced_chi2,
+                }
+            return {"chi2": None, "dof": None, "reduced_chi2": None}
+        except Exception:
+            return {"chi2": None, "dof": None, "reduced_chi2": None}
 
 
 class MockTimingModel:
@@ -268,34 +351,6 @@ class MockTOAs:
         pass
 
 
-class MockFitter:
-    """Mock fitter that mimics PINT Fitter interface"""
-
-    def __init__(self, toas: MockTOAs, model: MockTimingModel):
-        self.toas = toas
-        self.model = model
-        self.resids = MockResiduals(toas, model)
-
-    def fit_toas(self, maxiter: int = 10) -> None:
-        """Mock fitting"""
-        # Simulate some parameter changes with proper units
-        if "F0" in self.model.params:
-            # Add a small change in Hz
-            change = np.random.normal(0, 1e-6) * u.Hz
-            self.model.F0.value = self.model.F0.value + change
-        if "F1" in self.model.params:
-            # Add a small change in Hz/s
-            change = np.random.normal(0, 1e-18) * u.Hz / u.s
-            self.model.F1.value = self.model.F1.value + change
-
-        # Update residuals
-        self.resids = MockResiduals(self.toas, self.model)
-
-    def fit(self) -> None:
-        """Alternative fit method"""
-        self.fit_toas()
-
-
 class MockResiduals:
     """Mock residuals that mimics PINT Residuals interface"""
 
@@ -328,8 +383,8 @@ class MockResiduals:
         if hasattr(self.model, "F0"):
             self.phase_resids = self.time_resids * self.model.F0.value
 
-        # Statistical measures
-        self.chi2 = float(np.sum((self.time_resids.value / self.toas.get_errors().value) ** 2))
+        # Statistical measures - preserve units in calculation
+        self.chi2 = float(np.sum((self.time_resids / self.toas.get_errors()) ** 2))
         self.dof = n_toas - len(self.model.free_params)
         self.reduced_chi2 = self.chi2 / self.dof if self.dof > 0 else 0.0
 
@@ -349,8 +404,8 @@ class MockResiduals:
         if hasattr(self.model, "F0"):
             self.phase_resids = self.time_resids * self.model.F0.value
 
-        # Recalculate statistical measures
-        self.chi2 = float(np.sum((self.time_resids.value / self.toas.get_errors().value) ** 2))
+        # Recalculate statistical measures - preserve units
+        self.chi2 = float(np.sum((self.time_resids / self.toas.get_errors()) ** 2))
         self.dof = len(self.time_resids) - len(self.model.free_params)
         self.reduced_chi2 = self.chi2 / self.dof if self.dof > 0 else 0.0
 
@@ -360,20 +415,39 @@ class MockResiduals:
 
     def calc_whitened_resids(self) -> np.ndarray:
         """Calculate whitened residuals"""
-        return self.time_resids.value / self.toas.get_errors().value
+        return self.time_resids / self.toas.get_errors()
 
 
 class MockPulsar(BasePulsar):
     """
-    Mock objects that mimic PINT interface for fast testing.
+    Mock backend implementation following BasePulsar interface.
 
     This class provides PINT-compatible mock objects that are completely
     independent of PINT functions for maximum efficiency and backend
-    agnosticism.
+    agnosticism. It's designed for fast testing and demonstration purposes.
+
+    Key Features:
+    - PINT-compatible mock objects (TimingModel, TOAs, Fitter)
+    - Configurable complexity levels (simple, medium, complex)
+    - Configurable number of TOAs for testing
+    - Full units preservation throughout all operations
+    - Duck typing support for file inputs (str/Path/StringIO)
+    - No external dependencies for maximum portability
+
+    Example:
+        >>> from pylk.core.models.mock_pulsar import MockPulsar
+        >>> pulsar = MockPulsar("pulsar.par", "pulsar.tim", complexity="medium")
+        >>> f0 = pulsar.get_parameter_value("F0")
+        >>> pulsar.set_parameter_value("F0", 200.0)
+        >>> fitter = pulsar.create_fitter()
+        >>> result = fitter.fit()
     """
 
     def __init__(
-        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO],
+        **kwargs,
     ):
         """Initialize with Mock backend"""
         # Set backend information for status display
@@ -389,7 +463,7 @@ class MockPulsar(BasePulsar):
         self._fitter = None
 
         # Call parent constructor which handles status manager and load_data
-        super().__init__(par_input, tim_input, **kwargs)
+        super().__init__(par_file, tim_file, **kwargs)
 
     @property
     def model(self) -> MockTimingModel:
@@ -434,13 +508,16 @@ class MockPulsar(BasePulsar):
         self._residuals = value
 
     def load_data(
-        self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO],
+        **kwargs,
     ) -> None:
         """Load mock data for testing/demonstration"""
         # Create mock model and TOAs
         self._model = self._create_mock_model()
         self._toas = self._create_mock_toas()
-        self._fitter = None
+        self._fitter = MockFitter(self._toas, self._model)
         self._residuals = MockResiduals(self._toas, self._model)
 
         # Update status bar after successful loading (inherited from BasePulsar)
@@ -454,8 +531,8 @@ class MockPulsar(BasePulsar):
         """Create mock TOAs"""
         return MockTOAs(n_toas=self.n_toas, complexity=self.complexity)
 
-    def create_fitter(self, fitter_type: str = "auto", **kwargs) -> MockFitter:
-        """Create mock fitter"""
+    def create_fitter(self, fitter_type: str = "auto", **kwargs) -> BaseFitter:
+        """Create standardized mock fitter"""
         self._fitter = MockFitter(self._toas, self._model)
         return self._fitter
 

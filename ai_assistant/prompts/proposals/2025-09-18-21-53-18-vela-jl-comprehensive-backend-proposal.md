@@ -154,16 +154,33 @@ The BasePulsar interface will be updated to use the simplified approach with ele
 
 ```python
 class BasePulsar(ABC):
-    def __init__(self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO], **kwargs):
-        """Initialize base pulsar with status management"""
+    def __init__(
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO], 
+        **kwargs
+    ):
+        """Initialize base pulsar with clear, unambiguous input types:
+        - str: file path
+        - Path: file path  
+        - StringIO: content
+        """
         self._status_manager = kwargs.get('status_manager', None)
         self._backend_name = kwargs.get('backend_name', 'Unknown')
         self._backend_type = kwargs.get('backend_type', 'Unknown Backend')
-        self.load_data(par_input, tim_input, **kwargs)
+        self.load_data(par_file, tim_file, **kwargs)
     
     @abstractmethod
-    def load_data(self, par_input: Union[str, Path, StringIO], tim_input: Union[str, Path, StringIO]) -> None:
-        """Load from any input type using duck typing"""
+    def load_data(
+        self,
+        par_file: Union[str, Path, StringIO],
+        tim_file: Union[str, Path, StringIO],
+        **kwargs
+    ) -> None:
+        """Load from any input type using duck typing:
+        - str/Path: file path
+        - StringIO: content
+        """
         pass
     
     def _update_backend_status(self):

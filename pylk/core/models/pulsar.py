@@ -320,7 +320,7 @@ class PulsarModel(QObject):
 
             # Create backend-specific pulsar
             if self._backend_type == "pint":
-                self._pulsar = PintPulsar(par_path=par_path_str, tim_path=tim_path_str)
+                self._pulsar = PintPulsar(par_path_str, tim_path_str)
             elif self._backend_type == "mock":
                 raise ValueError(
                     "Mock backend cannot load from files - use load_mock_data() instead"
@@ -363,8 +363,8 @@ class PulsarModel(QObject):
             # Force mock backend for mock data
             self._backend_type = "mock"
 
-            # Create mock pulsar
-            self._pulsar = MockPulsar(complexity=complexity, n_toas=n_toas)
+            # Create mock pulsar with dummy file arguments
+            self._pulsar = MockPulsar("mock.par", "mock.tim", complexity=complexity, n_toas=n_toas)
 
             # Set mock paths
             self._par_path = "MOCK_PAR"

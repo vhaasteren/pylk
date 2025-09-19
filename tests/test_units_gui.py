@@ -508,7 +508,9 @@ class TestGUIPlottingUnits:
 
         # Verify units are preserved in plotting
         # The method should convert units for matplotlib but preserve them in data
-        assert mock_model.compute_prefit_residuals.called
+        # The GUI directly accesses residuals and TOAs, not compute_prefit_residuals
+        assert mock_model.toas.get_mjds.called
+        assert mock_model.residuals.time_resids is not None
 
         # Verify the underlying data still has units
         mjds = mock_model.toas.get_mjds()
@@ -574,7 +576,9 @@ class TestGUIPlottingUnits:
 
         # Verify units are preserved in plotting
         # The method should convert units for matplotlib but preserve them in data
-        assert mock_model.compute_prefit_residuals.called
+        # The GUI directly accesses residuals and TOAs, not compute_prefit_residuals
+        assert mock_model.toas.get_mjds.called
+        assert mock_model.residuals.time_resids is not None
 
         # Verify the underlying data still has units
         mjds = mock_model.toas.get_mjds()

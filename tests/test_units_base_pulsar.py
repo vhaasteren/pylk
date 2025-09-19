@@ -30,6 +30,10 @@ class ConcreteBasePulsar(BasePulsar):
         self._fitter = None
         self._residuals = None
 
+    def load_data(self, par_file, tim_file):
+        """Load data from par and tim files."""
+        pass
+
     @property
     def model(self):
         return self._model
@@ -255,9 +259,10 @@ class TestBasePulsarUnits:
         assert_has_units(data["err"], "errors data")
         assert_is_time_quantity(data["err"], "errors data")
 
-        # Statistical measures should be dimensionless
+        # Statistical measures should be dimensionless (except RMS which has units)
         assert_is_dimensionless_quantity(data["n"], "n data")
-        assert_is_dimensionless_quantity(data["rms_us"], "rms_us data")
+        assert_has_units(data["rms_us"], "rms_us data")  # RMS should have units
+        assert_is_time_quantity(data["rms_us"], "rms_us data")  # RMS should have time units
         assert_is_dimensionless_quantity(data["chi2"], "chi2 data")
         assert_is_dimensionless_quantity(data["reduced_chi2"], "reduced_chi2 data")
         assert_is_dimensionless_quantity(data["dof"], "dof data")
@@ -265,6 +270,11 @@ class TestBasePulsarUnits:
     def test_fit_units(self):
         """Test that fit method returns quantities with units."""
         pulsar = ConcreteBasePulsar()
+
+        # Mock model with params
+        mock_model = Mock()
+        mock_model.params = ["F0", "F1", "RAJ", "DECJ"]
+        pulsar.model = mock_model
 
         # Mock fitter
         mock_fitter = Mock()

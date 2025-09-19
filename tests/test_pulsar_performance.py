@@ -21,7 +21,7 @@ class TestPulsarPerformanceComparison:
         mock_times = []
         for _ in range(5):
             start_time = time.time()
-            MockPulsar(complexity="simple", n_toas=100)
+            MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=100)
             creation_time = time.time() - start_time
             mock_times.append(creation_time)
 
@@ -55,7 +55,7 @@ class TestPulsarPerformanceComparison:
     def test_fitting_performance(self):
         """Test fitting performance of different backends."""
         # Test MockPulsar fitting performance
-        mock_pulsar = MockPulsar(complexity="simple", n_toas=100)
+        mock_pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=100)
 
         mock_fit_times = []
         for _ in range(10):
@@ -112,7 +112,7 @@ class TestPulsarPerformanceComparison:
         # Test MockPulsar memory usage
         mock_pulsars = []
         for i in range(20):
-            pulsar = MockPulsar(complexity="simple", n_toas=50)
+            pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=50)
             mock_pulsars.append(pulsar)
 
         # All should be created successfully
@@ -158,7 +158,7 @@ class TestPulsarPerformanceComparison:
 
         for size in sizes:
             start_time = time.time()
-            pulsar = MockPulsar(complexity="simple", n_toas=size)
+            pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=size)
             pulsar.fit()
             total_time = time.time() - start_time
             mock_times.append(total_time)
@@ -214,7 +214,7 @@ class TestPulsarPerformanceComparison:
 
         for complexity in complexities:
             start_time = time.time()
-            pulsar = MockPulsar(complexity=complexity, n_toas=100)
+            pulsar = MockPulsar("mock.par", "mock.tim", complexity=complexity, n_toas=100)
             pulsar.fit()
             total_time = time.time() - start_time
             mock_times.append(total_time)
@@ -230,7 +230,7 @@ class TestPulsarPerformanceComparison:
     def test_parameter_access_performance(self):
         """Test parameter access performance."""
         # Test MockPulsar parameter access
-        mock_pulsar = MockPulsar(complexity="simple", n_toas=100)
+        mock_pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=100)
 
         start_time = time.time()
         for _ in range(1000):
@@ -262,7 +262,7 @@ class TestPulsarPerformanceComparison:
     def test_residuals_calculation_performance(self):
         """Test residuals calculation performance."""
         # Test MockPulsar residuals calculation
-        mock_pulsar = MockPulsar(complexity="simple", n_toas=100)
+        mock_pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=100)
 
         start_time = time.time()
         for _ in range(100):
@@ -302,7 +302,7 @@ class TestPulsarPerformanceComparison:
     def test_backend_switching_performance(self):
         """Test performance of switching between backends."""
         # Test switching from MockPulsar to PintPulsar
-        mock_pulsar = MockPulsar(complexity="simple", n_toas=100)
+        mock_pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=100)
         mock_result = mock_pulsar.fit()
 
         # Switch to PintPulsar (mocked)
@@ -344,7 +344,7 @@ class TestPulsarPerformanceComparison:
         # Test MockPulsar concurrent usage
         mock_pulsars = []
         for i in range(10):
-            pulsar = MockPulsar(complexity="simple", n_toas=50)
+            pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=50)
             mock_pulsars.append(pulsar)
 
         start_time = time.time()

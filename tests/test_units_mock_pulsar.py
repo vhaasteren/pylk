@@ -31,7 +31,7 @@ class TestMockPulsarUnits:
 
     def test_initialization_units(self):
         """Test that MockPulsar initialization creates quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=5)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=5)
 
         # Verify model parameters have units
         assert_has_units(pulsar.model.F0.value, "model F0")
@@ -66,7 +66,7 @@ class TestMockPulsarUnits:
 
     def test_properties_units(self):
         """Test that MockPulsar properties return objects with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test model property
         model = pulsar.model
@@ -108,29 +108,29 @@ class TestMockPulsarUnits:
 
     def test_get_parameter_value_units(self):
         """Test that get_parameter_value returns quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test frequency parameter
         f0_value = pulsar.get_parameter_value("F0")
-        assert_has_units(f0_value, "F0 parameter")
-        assert_is_frequency_quantity(f0_value, "F0 parameter")
+        assert_has_units(f0_value.value, "F0 parameter")
+        assert_is_frequency_quantity(f0_value.value, "F0 parameter")
 
         # Test frequency derivative parameter
         f1_value = pulsar.get_parameter_value("F1")
-        assert_has_units(f1_value, "F1 parameter")
+        assert_has_units(f1_value.value, "F1 parameter")
 
         # Test angle parameters
         raj_value = pulsar.get_parameter_value("RAJ")
-        assert_has_units(raj_value, "RAJ parameter")
-        assert_is_angle_quantity(raj_value, "RAJ parameter")
+        assert_has_units(raj_value.value, "RAJ parameter")
+        assert_is_angle_quantity(raj_value.value, "RAJ parameter")
 
         decj_value = pulsar.get_parameter_value("DECJ")
-        assert_has_units(decj_value, "DECJ parameter")
-        assert_is_angle_quantity(decj_value, "DECJ parameter")
+        assert_has_units(decj_value.value, "DECJ parameter")
+        assert_is_angle_quantity(decj_value.value, "DECJ parameter")
 
     def test_set_parameter_value_units(self):
         """Test that set_parameter_value accepts quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test setting frequency parameter with units
         new_f0 = 200.0 * u.Hz
@@ -152,7 +152,7 @@ class TestMockPulsarUnits:
 
     def test_get_free_parameters_units(self):
         """Test that get_free_parameters returns quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test getting free parameters
         params = pulsar.get_free_parameters()
@@ -163,20 +163,20 @@ class TestMockPulsarUnits:
         assert "RAJ" in params
         assert "DECJ" in params
 
-        assert_has_units(params["F0"], "F0 free parameter")
-        assert_is_frequency_quantity(params["F0"], "F0 free parameter")
+        assert_has_units(params["F0"].value, "F0 free parameter")
+        assert_is_frequency_quantity(params["F0"].value, "F0 free parameter")
 
-        assert_has_units(params["F1"], "F1 free parameter")
+        assert_has_units(params["F1"].value, "F1 free parameter")
 
-        assert_has_units(params["RAJ"], "RAJ free parameter")
-        assert_is_angle_quantity(params["RAJ"], "RAJ free parameter")
+        assert_has_units(params["RAJ"].value, "RAJ free parameter")
+        assert_is_angle_quantity(params["RAJ"].value, "RAJ free parameter")
 
-        assert_has_units(params["DECJ"], "DECJ free parameter")
-        assert_is_angle_quantity(params["DECJ"], "DECJ free parameter")
+        assert_has_units(params["DECJ"].value, "DECJ free parameter")
+        assert_is_angle_quantity(params["DECJ"].value, "DECJ free parameter")
 
     def test_set_free_parameters_units(self):
         """Test that set_free_parameters accepts quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test setting free parameters with units
         new_params = {
@@ -202,7 +202,7 @@ class TestMockPulsarUnits:
 
     def test_get_residuals_data_units(self):
         """Test that get_residuals_data returns quantities with units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=5)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=5)
 
         # Test getting residuals data
         data = pulsar.get_residuals_data()
@@ -229,16 +229,17 @@ class TestMockPulsarUnits:
         assert_has_units(data["err"], "errors data")
         assert_is_time_quantity(data["err"], "errors data")
 
-        # Statistical measures should be dimensionless
+        # Statistical measures should be dimensionless (except RMS which has units)
         assert_is_dimensionless_quantity(data["n"], "n data")
-        assert_is_dimensionless_quantity(data["rms_us"], "rms_us data")
+        assert_has_units(data["rms_us"], "rms_us data")  # RMS should have units
+        assert_is_time_quantity(data["rms_us"], "rms_us data")  # RMS should have time units
         assert_is_dimensionless_quantity(data["chi2"], "chi2 data")
         assert_is_dimensionless_quantity(data["reduced_chi2"], "reduced_chi2 data")
         assert_is_dimensionless_quantity(data["dof"], "dof data")
 
     def test_fit_units(self):
         """Test that fit method preserves units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=3)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=3)
 
         # Test fitting
         pulsar.fit()
@@ -297,8 +298,8 @@ class TestMockPulsarUnits:
 
         # Test parameter access
         f0_value = model["F0"]
-        assert_has_units(f0_value, "MockTimingModel F0 access")
-        assert_is_frequency_quantity(f0_value, "MockTimingModel F0 access")
+        assert_has_units(f0_value.value, "MockTimingModel F0 access")
+        assert_is_frequency_quantity(f0_value.value, "MockTimingModel F0 access")
 
     def test_mock_toas_units(self):
         """Test that MockTOAs handles units correctly."""
@@ -350,25 +351,29 @@ class TestMockPulsarUnits:
         model = MockTimingModel(complexity="simple")
         fitter = MockFitter(toas, model)
 
+        # Test fitting first to create residuals
+        result = fitter.fit()
+        assert result["success"] is True
+
         # Test residuals
-        residuals = fitter.resids
+        residuals = fitter.residuals
         time_resids = residuals.time_resids
         assert_array_has_units(time_resids, "MockFitter residuals")
         assert_array_is_time_quantity(time_resids, "MockFitter residuals")
 
-        # Test fitting
-        result = fitter.fit_toas()
-        assert result is None  # MockFitter doesn't return anything
+        # Test fitting again
+        result2 = fitter.fit()
+        assert result2["success"] is True
 
         # Verify residuals still have units after fitting
-        time_resids_after = fitter.resids.time_resids
+        time_resids_after = fitter.residuals.time_resids
         assert_array_has_units(time_resids_after, "MockFitter residuals after fit")
         assert_array_is_time_quantity(time_resids_after, "MockFitter residuals after fit")
 
     def test_complexity_variations_units(self):
         """Test that different complexity levels maintain units."""
         for complexity in ["simple", "medium", "complex"]:
-            pulsar = MockPulsar(complexity=complexity, n_toas=3)
+            pulsar = MockPulsar("mock.par", "mock.tim", complexity=complexity, n_toas=3)
 
             # Verify all quantities have units regardless of complexity
             mjds = pulsar.toas.get_mjds()
@@ -390,7 +395,7 @@ class TestMockPulsarUnits:
 
     def test_toa_deletion_units(self):
         """Test that TOA deletion preserves units."""
-        pulsar = MockPulsar(complexity="simple", n_toas=5)
+        pulsar = MockPulsar("mock.par", "mock.tim", complexity="simple", n_toas=5)
 
         # Get original data with units
         original_mjds = pulsar.toas.get_mjds()
